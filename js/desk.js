@@ -2,7 +2,7 @@
 window.DeskViews = k => {
   const { C, esc, today, hour, bars, weekList, calGrid, figure, fan } = k;
   const entry = (id, day, label) => `<div class="entry"><input id="q-${id}" data-d="${day}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${label}"><button class="btn go" data-a="qadd" data-i="q-${id}">Zapisz</button></div>`;
-  const chips = day => { const l = k.S().sets.filter(s => !s.del && s.day === day).sort((a, b) => a.at - b.at); return l.length ? `<div class="sets">${l.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''} title="Popraw albo usuń"><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>` : '<p class="dim">Jeszcze nic.</p>'; };
+  const chips = day => { const l = k.S().sets.filter(s => !s.del && s.day === day).sort((a, b) => a.at - b.at); return l.length ? `<div class="sets">${l.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''} title="Popraw albo usuń"><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}${fan() ? '' : k.PEN}</button>`).join('')}</div>` : '<p class="dim">Jeszcze nic.</p>'; };
   return {
     dzis() {
       const S = k.S(), D = k.D(), t = today(), n = D[t] || 0, g = S.cfg.goal, left = g - n, st = C.streak(D, t), wd = C.DNI[C.weekday(t)], ev = S.events[0];
@@ -11,9 +11,9 @@ window.DeskViews = k => {
       <div class="d-hero"><div class="big"><span class="n">${n}</span><span>${n >= g ? 'cel zrobiony' : 'z ' + g}</span></div>
       <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg></div>
       <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
-      <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${st ? C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij') : 'Zacznij nową serię dni'}</span></div>
+      <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${k.streakTxt(st, n)}</span></div>
       ${fan() ? ev?.day === t ? `<h2>Zareaguj</h2>${k.reBar(ev).replace('"re"', '"re xl"')}` : '' : `<div class="d-add">${entry('now', t, 'Ile pompek')}<div class="quick">${[10, 15, 20, 25].map(x => `<button data-a="add" data-n="${x}">+${x}</button>`).join('')}</div></div>
-      <p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>${k.liveBtn()}${k.hint()}${k.thanks()}`}</div>
+      ${k.lastRow() || '<p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>'}${k.liveBtn()}${k.hint()}${k.thanks()}`}</div>
       <div><section><h2>Serie dzisiaj</h2>${chips(t)}</section>
       <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section>
       <section class="d-month"><h2>${C.fmtMonth(t.slice(0, 7))}</h2>${calGrid(t.slice(0, 7), 'mini')}</section></div></div>`;

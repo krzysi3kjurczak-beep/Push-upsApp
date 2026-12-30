@@ -120,7 +120,7 @@ const I = { dzis: '<path d="M3 19h18M4 15l11-6 1 8M4 15l-1 2"/><circle cx="19" c
 const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy'], ['kibic', 'Wiadomości']]; // ostatnia tylko u kibica
 const LEFT = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', RIGHT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const hour = t => { const d = new Date(t); return `${d.getHours()}:${C.pad(d.getMinutes())}`; };
-const bars = (list, goal, cls) => { const mx = Math.max(goal, 1, ...list.map(x => x.v)); return `<div class="${cls}">${list.map(x => `<button data-a="${x.a}" data-d="${x.d}" class="${x.v >= goal && x.v ? 'hit' : ''} ${x.now ? 'now' : ''}" aria-label="${esc(x.t)}: ${C.pompki(x.v)}">${x.v ? `<span class="n">${x.v}</span>` : ''}<i style="height:${(x.v / mx * 72).toFixed(1)}%"></i>${x.l}</button>`).join('')}</div>`; };
+const bars = (list, goal, cls) => { const mx = Math.max(goal, 1, ...list.map(x => x.v)); const line = /wk/.test(cls) ? `<em style="bottom:calc(24px + ${(goal / mx * 72).toFixed(1)}%)"><u>cel ${goal}</u></em>` : ''; return `<div class="${cls}">${line}${list.map(x => `<button data-a="${x.a}" data-d="${x.d}" class="${x.v >= goal && x.v ? 'hit' : ''} ${x.now ? 'now' : ''}" aria-label="${esc(x.t)}: ${C.pompki(x.v)}">${x.v ? `<span class="n">${x.v}</span>` : ''}<i style="height:${(x.v / mx * 72).toFixed(1)}%"></i>${x.l}</button>`).join('')}</div>`; };
 const weekList = w => Array.from({ length: 7 }, (_, i) => { const d = C.addDays(w, i); return { a: 'day', d, v: D[d] || 0, l: C.DNI_S[i], t: C.fmtDay(d), now: d === today() }; });
 
 /** Przypomnienie na ekranie: od ustawionej godziny do końca dnia, dopóki jest co robić. */
@@ -138,8 +138,15 @@ function hint() {
 const RE = { heart: '❤️', strong: '💪', yum: '😋', clap: '👏' };
 const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>`;
 const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(e.at)) === today()); return r.length ? `<button class="thx" data-a="sent">${esc(S.cfg.fan)} reaguje: ${r.map(e => RE[e.react]).join(' ')}</button>` : ''; };
+const PEN = '<svg class="pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg>';
+/** Dyskretna droga do cofnięcia pomyłki: ostatni dzisiejszy zapis, a poprawianie i usuwanie dopiero w oknie. */
+const lastRow = () => {
+  const s = S.sets.filter(x => !x.del && x.day === today()).sort((a, b) => b.at - a.at)[0];
+  return s ? `<p class="last">Ostatni zapis: ${s.reps}${s.at ? ' o ' + hour(s.at) : ''}<button data-a="edit" data-id="${s.id}">Popraw lub usuń</button></p>` : '';
+};
+const streakTxt = (st, n) => !st ? 'Zacznij nową serię dni' : n && st === 1 ? 'Pierwszy dzień serii' : C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij');
 const liveBtn = () => PC() ? '<button class="btn wide off" data-a="live" aria-disabled="true">Licz na żywo</button>' : '<button class="btn go wide" data-a="live">Licz na żywo</button>';
-function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${i + 1}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
+function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${`<i>${i + 1}</i>`}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
 const MEDAL = '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>';
 const achItem = a => `<div class="ach ${a.date ? '' : 'no'}"><svg viewBox="0 0 24 24">${a.date ? MEDAL : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><div class="at"><b>${a.name}</b>${a.date ? '' : `<span>${C.num(a.now)} z ${C.num(a.n)}</span>`}</div><div class="dim">${a.desc}${a.date ? ', ' + C.fmtDay(a.date, true) : ''}</div>${a.date ? '' : `<div class="bar" role="progressbar" aria-label="${a.name}" aria-valuenow="${a.now}" aria-valuemax="${a.n}"><i style="width:${a.now / a.n * 100}%"></i></div>`}</div></div>`;
 function medal(l) {
@@ -153,10 +160,10 @@ const V = {
     <div class="big"><span class="n">${n}</span><span>${n >= g ? 'cel zrobiony' : 'z ' + g}</span></div>
     <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg>
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
-    <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${st ? C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij') : 'Zacznij nową serię dni'}</span></div>
-    ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>
+    <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${streakTxt(st, n)}</span></div>
+    ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
     ${liveBtn()}${hint()}${thanks()}`}</div><div>
-    ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div></section>` : ''}
+    ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}${fan() ? '' : PEN}</button>`).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
   },
   historia() {
@@ -338,7 +345,7 @@ $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.chan
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (DESK) render(); });
 
 /* --- komputer --- */
-const DV = DeskViews({ achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);

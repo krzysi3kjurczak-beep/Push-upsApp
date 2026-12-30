@@ -34,3 +34,6 @@
 .desk .note{max-width:900px}
 /* telefon obrócony w przeglądarce: zainstalowaną aplikację blokuje manifest */
 #turn{display:none}@media(orientation:landscape) and (pointer:coarse) and (max-height:520px) and (min-width:560px){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:50;background:var(--bg);font-size:22px;font-weight:700}}
+/* kalendarz na komputerze: dzień zawsze w rogu, pompki na środku, żeby się nie zlewały */
+.desk .cal button{position:relative}.desk .cal i{position:absolute;left:7px;top:4px;font-size:12px;line-height:1.2;opacity:.85}.desk .cal.full i{left:10px;top:8px;font-size:15px}.desk .cal.mini b{font-size:18px;line-height:1;padding:8px 0 0 10px}.desk .cal.full b{font-size:27px;padding-top:8px}
+.desk .note{max-width:none}.desk .last{margin:6px 0 10px}
