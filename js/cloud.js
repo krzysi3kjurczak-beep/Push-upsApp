@@ -6,6 +6,7 @@
     if (window.supabase) return ok();
     const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.append(s);
   });
+  const COL = 'name, goal, invite_code, remind_start, remind_goal';
   const must = r => { if (r.error) throw r.error; return r.data; };
 
   /** hooks: { state(), save(), status(text), role(), changed() } */
@@ -54,11 +55,11 @@
     }
     const fan = st.role === 'fan', owner = fan ? st.meta.owner : user.id;
 
-    let prof = must(await sb.from('pompki_profile').select('name, goal, invite_code').eq('user_id', owner).maybeSingle());
+    let prof = must(await sb.from('pompki_profile').select(COL).eq('user_id', owner).maybeSingle());
     if (!fan) {
       if (!prof || st.meta.profDirty) {
-        const p = { user_id: user.id, name: st.cfg.name, goal: st.cfg.goal };
-        prof = must(await sb.from('pompki_profile').upsert(p).select('name, goal, invite_code').single()); st.meta.profDirty = false;
+        st.meta.profDirty = false; const p = { user_id: user.id, name: st.cfg.name, goal: st.cfg.goal, remind_start: st.cfg.r1, remind_goal: st.cfg.r2 };
+        prof = must(await sb.from('pompki_profile').upsert(p).select(COL).single().then(r => { if (r.error) st.meta.profDirty = true; return r; }));
       }
       const dirty = st.sets.filter(s => s.dirty).map(s => ({ s, u: s.upd }));
       for (let i = 0; i < dirty.length; i += 400) {
@@ -79,7 +80,7 @@
         sb.functions.invoke('pompki-push', { body: { reactionTo: e.id } }).catch(() => {});
       }
     }
-    if (prof) { if (!st.meta.profDirty) { st.cfg.name = prof.name; st.cfg.goal = prof.goal; } st.meta.code = prof.invite_code; }
+    if (prof) { if (!st.meta.profDirty) { st.cfg.name = prof.name; st.cfg.goal = prof.goal; if (!fan) { st.cfg.r1 = prof.remind_start?.slice(0, 5) || null; st.cfg.r2 = prof.remind_goal?.slice(0, 5) || null; } } st.meta.code = prof.invite_code; }
 
     // zakładka 10 s wstecz, bo zapisy z dwóch telefonów mogą dojść nie po kolei
     const from = st.meta.cursor ? new Date(Date.parse(st.meta.cursor) - 1e4).toISOString() : '1970-01-01';

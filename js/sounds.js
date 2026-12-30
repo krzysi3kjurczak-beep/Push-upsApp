@@ -1,6 +1,6 @@
 /* Dźwięki: nagrania z sound-data.js przez Web Audio, żeby pop był od razu przy dotknięciu. */
 {
-  const D = window.SOUND_DATA || {}, G = { rep: 2.2, tap: .8 }, buf = {}; let c = null;
+  const D = window.SOUND_DATA || {}, G = { rep: 2.2, ten: 1.4, tap: .8 }, buf = {}; let c = null;
   const load = k => buf[k] ||= new Promise((ok, no) => c.decodeAudioData(Uint8Array.from(atob(D[k]), x => x.charCodeAt(0)).buffer, ok, no));
   function wake() {
     if (!c) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; c = new A({ latencyHint: 'interactive' }); Object.keys(D).forEach(k => load(k).catch(() => {})); }

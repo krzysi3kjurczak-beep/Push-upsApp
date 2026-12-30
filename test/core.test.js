@@ -17,3 +17,4 @@ A.deepEqual(p.rows.map(x => x.day + ':' + x.reps), ['2026-01-05:40', '2026-01-07
 A.deepEqual(C.ranking({ '2026-01-01': 5, '2026-01-02': 9, '2026-01-09': 9 }, 'day').map(x => x.place), [1, 1, 3]);
 A.equal(C.achievements({ '2026-01-01': 60 })[0].date, '2026-01-01');
 console.log('OK');
+for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0], ['start', 0, 4], ['goal', 0, 5], ['goal', 0, 0], ['goal', 25, 0], ['goal', 52, 3]]) { const m = C.remind({ slot, day: C.addDays('2026-12-30', i), done, goal: 60, streak }); A.ok(m.title && !/undefined|NaN/.test(m.title + m.body)); if (i < 3) console.log(slot, done, streak, '|', m.title, '|', m.body); }

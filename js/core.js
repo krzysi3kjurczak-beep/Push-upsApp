@@ -114,6 +114,16 @@
     return { kind: k, title: t(name, after, st, mile), body: rest.join(' '), day, total: after };
   }
 
+  /** Przypomnienie dla ćwiczącego; ten sam tekst liczy serwer (supabase/functions/pompki-push). Wariant zależy od dnia. */
+  function remind({ slot, day, done, goal, streak }) {
+    const left = goal - done, i = Math.round(toU(day) / 864e5), pick = a => a[i % a.length], n = Math.max(1, Math.ceil(left / 20)), ser = n === 1 ? 'Jedna seria' : `${n} ${plural(n, 'seria', 'serie', 'serii')} po ${Math.ceil(left / n)}`;
+    if (slot === 'start') return { title: pick(['Dobra pora na pierwsze pompki', 'Podłoga czeka', 'Zacznij od dziesięciu', 'Pompki na dziś: jeszcze zero']),
+      body: (streak > 1 ? `Masz ${dni(streak)} z rzędu, dołóż dzisiejszy. ` : pick(['Pierwsza seria jest najtrudniejsza, potem idzie samo. ', 'Minuta teraz i wieczorem będzie luźniej. ', 'Wystarczy zacząć, reszta się dokręci. '])) + `Cel na dziś: ${goal}.` };
+    return { title: left <= 10 ? `Tylko ${left} do celu!` : `Do celu ${plural(left, 'została', 'zostały', 'zostało')} ${pompki(left)}`,
+      body: done ? `${pick(['Jesteś już w połowie roboty, dokończ to.', 'Szkoda zostawić to tak blisko.', 'Tyle już zrobiłeś, domknij dzień.'])} ${ser} i masz ${goal}.`.replace('Jesteś już w połowie roboty', done * 2 >= goal ? 'Więcej niż połowa za Tobą' : 'Początek już masz')
+        : `${streak > 1 ? `${dni(streak)} z rzędu wisi na włosku.` : pick(['Dzień jeszcze się nie skończył.', 'Jeszcze zdążysz.', 'Wieczór to też dobra pora.'])} ${ser} i cel zrobiony.` };
+  }
+
   /** Wiersze wklejone z arkusza: „5 sty 2026⇥40”, „05.01.2026;40”, „2026-01-05,40”. */
   function parseImport(text) {
     const rows = [], bad = [];
@@ -134,5 +144,5 @@
     return { rows, bad };
   }
 
-  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, achievements, message, parseImport };
+  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, achievements, message, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -1,4 +1,4 @@
-const V = 2, CACHE = 'pompki-v' + V;
+const V = 3, CACHE = 'pompki-v' + V;
 const ASSETS = ['./', './index.html', `./css/app.css?v=${V}`, ...['config', 'core', 'sound-data', 'sounds', 'cloud', 'app'].map(f => `./js/${f}.js?v=${V}`), './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png', './icons/icon.svg',
   ...[500, 600, 700].flatMap(w => [`./fonts/barlow-latin-${w}.woff2`, `./fonts/barlow-latin-ext-${w}.woff2`]), './fonts/cascadia-mono-600.woff2'];
@@ -23,15 +23,16 @@ self.addEventListener('push', e => {
   const d = p.data || {};
   clients.matchAll({ type: 'window' }).then(l => l.forEach(w => w.postMessage({ type: 'sync' }))); // otwarta aplikacja od razu się odświeża
   e.waitUntil(self.registration.showNotification(p.title || 'Pompki', { body: p.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'pompki', data: d,
-    actions: d.react ? [{ action: 'heart', title: '❤️ Serduszko' }, { action: 'strong', title: '💪 Siła' }] : [] }));
+    actions: d.go ? [{ action: 'licz', title: '💪 Liczę teraz' }] : d.react ? [{ action: 'heart', title: '❤️ Serduszko' }, { action: 'strong', title: '💪 Siła' }] : [] }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const id = e.notification.data?.eventId, react = ['heart', 'strong'].includes(e.action) ? e.action : '';
-  const url = new URL('./' + (id && react ? `?event=${id}&react=${react}` : '') + '#kibic', self.location).href;
+  const hash = e.action === 'licz' ? 'licz' : e.notification.data?.go || 'kibic';
+  const url = new URL('./' + (id && react ? `?event=${id}&react=${react}` : '') + '#' + hash, self.location).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
     const w = l.find(x => x.url.startsWith(self.registration.scope));
-    if (w) { w.postMessage({ type: 'open', id, react }); return w.focus(); }
+    if (w) { w.postMessage({ type: 'open', id, react, hash }); return w.focus(); }
     return clients.openWindow(url);
   }));
 });

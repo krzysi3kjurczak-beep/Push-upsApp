@@ -3,7 +3,7 @@
 const C = Core, KEY = 'pompki-state', $ = s => document.querySelector(s), DEMO = !!APP_CONFIG.demo;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
-const blank = () => ({ v: 1, role: 'owner', sets: [], events: [], pend: null, meta: {}, cfg: { name: 'Krzysztof', fan: 'Julia', goal: 60, on: {}, sound: true } });
+const blank = () => ({ v: 1, role: 'owner', sets: [], events: [], pend: null, meta: {}, cfg: { name: 'Krzysztof', fan: 'Julia', goal: 60, on: {}, sound: true, r1: '14:00', r2: '20:00' } });
 const today = () => C.ymd();
 let S = blank(), D = {}, tab = 'dzis', per = 'month', at = today(), rank = 'day', flushT = 0, netTxt = '', installEv = null, pushState = '';
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r?.v === 1) S = { ...S, ...r, cfg: { ...S.cfg, ...r.cfg } }; else if (DEMO) seed(); } catch (_) { if (DEMO) seed(); }
@@ -30,9 +30,11 @@ function add(reps, day = today(), quiet) {
     clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
   const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); navigator.vibrate?.(20);
-  if (day === today()) { anim(2); if (!quiet) party(was, D[day]); }
+  if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
   toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set');
 }
+/** Zrobione pompki zdejmują nieaktualne przypomnienie z paska telefonu. */
+const clearNudge = () => navigator.serviceWorker?.getRegistration?.().then(r => r?.getNotifications({ tag: 'pompki-remind' })).then(l => l?.forEach(n => n.close())).catch(() => {});
 function change(id, reps, day) {
   const s = S.sets.find(x => x.id === id); if (!s) return;
   if (reps > 0) s.reps = Math.min(5000, reps); else s.del = true;
@@ -106,6 +108,12 @@ const hour = t => { const d = new Date(t); return `${d.getHours()}:${C.pad(d.get
 const bars = (list, goal, cls) => { const mx = Math.max(goal, 1, ...list.map(x => x.v)); return `<div class="${cls}">${list.map(x => `<button data-a="${x.a}" data-d="${x.d}" class="${x.v >= goal && x.v ? 'hit' : ''} ${x.now ? 'now' : ''}" aria-label="${esc(x.t)}: ${C.pompki(x.v)}">${x.v ? `<span class="n">${x.v}</span>` : ''}<i style="height:${(x.v / mx * 72).toFixed(1)}%"></i>${x.l}</button>`).join('')}</div>`; };
 const weekList = w => Array.from({ length: 7 }, (_, i) => { const d = C.addDays(w, i); return { a: 'day', d, v: D[d] || 0, l: C.DNI_S[i], t: C.fmtDay(d), now: d === today() }; });
 
+/** Przypomnienie na ekranie: od ustawionej godziny do końca dnia, dopóki jest co robić. */
+function nudge() {
+  const t = today(), n = D[t] || 0, g = S.cfg.goal, now = new Date(), hm = `${C.pad(now.getHours())}:${C.pad(now.getMinutes())}`, c = S.cfg;
+  const slot = c.r2 && hm >= c.r2 && n < g ? 'goal' : c.r1 && hm >= c.r1 && !n ? 'start' : ''; if (!slot || fan() || DEMO) return '';
+  const m = C.remind({ slot, day: t, done: n, goal: g, streak: C.streak(D, t) }); return `<div class="note nudge"><span><b>${m.title}</b>${m.body}</span></div>`;
+}
 /** Podpowiedź z danych: cel robi się za łatwy, gdy przez 3 tygodnie wychodzi w co najmniej 3 z 4 dni treningowych (i było ich minimum 8). */
 function hint() {
   const t = today(), g = S.cfg.goal, d = Object.keys(D).filter(x => x > C.addDays(t, -22) && x < t), ok = d.filter(x => D[x] >= g).length;
@@ -118,7 +126,7 @@ const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(
 const V = {
   dzis() {
     const t = today(), n = D[t] || 0, g = S.cfg.goal, st = C.streak(D, t), sets = S.sets.filter(s => !s.del && s.day === t).sort((a, b) => a.at - b.at), left = g - n;
-    return `<div class="cols"><div>
+    return `${nudge()}<div class="cols"><div>
     <div class="day"><h1>${fan() ? esc(S.cfg.name) + ' dzisiaj' : C.DNI[C.weekday(t)][0].toUpperCase() + C.DNI[C.weekday(t)].slice(1) + ', ' + C.fmtDay(t)}</h1></div>
     <div class="big"><span class="n">${n}</span><span>${n >= g ? 'cel zrobiony' : 'z ' + g}</span></div>
     <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg>
@@ -162,7 +170,7 @@ function feed() {
 function render() {
   calc();
   $('#view').innerHTML = (DEMO ? `<div class="note"><span>${fan() ? 'Oglądasz telefon Julii.' : 'Podgląd. Styczeń i luty są z Twoich zrzutów, grudzień jest przykładowy.'}</span><button class="txt" data-a="swap">${fan() ? 'Wróć' : 'Telefon Julii'}</button></div>` : '') + V[tab]();
-  if (Cloud.enabled && !DEMO) $('#view').insertAdjacentHTML('afterbegin', !Cloud.ready() ? '' : !Cloud.user() ? `<div class="note"><span>Zaloguj się, żeby pompki były bezpieczne w chmurze.</span><button class="txt" data-a="settings">Zaloguj</button></div>` : fan() && pushState !== 'on' ? `<div class="note"><span>Włącz powiadomienia, żeby wiedzieć, kiedy ${esc(S.cfg.name)} ćwiczy.</span><button class="txt" data-a="pushon">Włącz</button></div>` : '');
+  if (Cloud.enabled && !DEMO) $('#view').insertAdjacentHTML('afterbegin', !Cloud.ready() ? '' : !Cloud.user() ? `<div class="note"><span>Zaloguj się, żeby pompki były bezpieczne w chmurze.</span><button class="txt" data-a="settings">Zaloguj</button></div>` : fan() && pushState !== 'on' ? `<div class="note"><span>Włącz powiadomienia, żeby wiedzieć, kiedy ${esc(S.cfg.name)} ćwiczy.</span><button class="txt" data-a="pushon">Włącz</button></div>` : !fan() && !pushState && (S.cfg.r1 || S.cfg.r2) ? `<div class="note"><span>Włącz powiadomienia, żeby dostawać przypomnienia o pompkach.</span><button class="txt" data-a="pushon">Włącz</button></div>` : '');
   $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${I[k]}</svg>${l}</button>`).join('');
   $('#net').textContent = netTxt;
 }
@@ -173,6 +181,7 @@ addEventListener('hashchange', route);
 /* --- okna --- */
 const sheet = $('#sheet');
 function open(title, html) { sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+sheet.addEventListener('close', () => { if (S.meta.profDirty) Cloud.sync(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
 const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
 const reps = () => parseInt($('#reps').value, 10) || 0;
@@ -184,15 +193,21 @@ function day(d) {
 }
 const PUSH = { on: 'Powiadomienia włączone', denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.', error: 'Nie udało się włączyć powiadomień. Spróbuj z internetem.' };
 const ON = [['goal', 'Cel dnia zrobiony'], ['more', 'Każda seria ponad cel'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku'], ['start', 'Pierwsza seria dnia']];
+/** Zwijana grupa ustawień: po zwinięciu widać stan, otwarta jest najwyżej jedna. */
+const grp = (id, title, state, html) => `<details name="set" id="g-${id}"><summary><span>${title}<small id="s-${id}">${state}</small></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div>${html}</div></details>`;
+const stRemind = () => [S.cfg.r1, S.cfg.r2].filter(Boolean).join(' i ') || 'Wyłączone';
+const stFan = () => { const n = ON.filter(([k]) => S.cfg.on[k] !== false).length; return n === ON.length ? 'O wszystkim' : n ? `${n} z ${ON.length} rodzajów` : 'Wyłączone'; };
 function settings() {
   const u = Cloud.user(), c = S.cfg;
+  const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>
+    <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : login();
   open('Ustawienia', `${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
-  <section><h2>Powiadomienia dla: ${esc(c.fan)}</h2><p class="dim">Wychodzą same po zapisaniu pompek. Wybierz, o czym.</p>${ON.map(([k, l, s]) => `<label class="row"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('')}<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button></section>`}
-  <section><h2>Konto i powiadomienia</h2>${!Cloud.enabled ? `<p class="dim">Dane są na razie tylko w tym telefonie. Logowanie, kopia w chmurze i powiadomienia włączą się po podłączeniu bazy.</p>` : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>
-    ${fan() ? '' : `<div class="row"><span>${esc(c.fan)}<small>${S.meta.fans ? 'Połączona' : 'Wyślij link i niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>`}
-    <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : login()}</section>
-  ${fan() ? '' : `<section><h2>Dźwięki</h2><label class="row"><span>Dźwięki w aplikacji<small>Pop, przełączniki, brawa za cel</small></span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label></section>
-  <section><h2>Dane</h2><div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}${installEv ? '<button class="btn go" data-a="install">Zainstaluj na telefonie</button>' : ''}</div></section>`}`);
+  ${grp('remind', 'Przypomnienia dla Ciebie', stRemind(), [['r1', 'Gdy nic nie zrobiłeś'], ['r2', 'Gdy cel niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join(''))}
+  ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
+  ${fan() || (Cloud.enabled && !u) ? `<section><h2>Konto</h2>${account}</section>` : grp('acc', 'Konto', u ? esc(u.email) : 'Tylko ten telefon', account)}
+  ${fan() ? '' : grp('data', 'Dane', 'Wklejanie z arkusza i kopia', `<div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}</div>`)}
+  <label class="row"><span>Dźwięki</span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label>
+  ${installEv ? '<button class="btn go wide" data-a="install" style="margin-top:16px">Zainstaluj na telefonie</button>' : ''}`);
 }
 const sent = () => open('Wysłane wiadomości', feed().replaceAll('class="msg"', 'class="msg up"'));
 const login = () => `<p class="dim">To samo konto co w badmintonie.</p><div class="stack"><button class="btn go" data-a="google">Zaloguj przez Google</button></div><label class="f">E-mail<input id="mail" type="email" autocomplete="username"></label><label class="f">Hasło<input id="pass" type="password" autocomplete="current-password"></label><p class="bad" id="err"></p><button class="btn wide" data-a="email" style="margin-top:12px">Zaloguj e-mailem</button>`;
@@ -205,7 +220,10 @@ sheet.addEventListener('input', e => {
   sheet.querySelector('[data-a=doimport]').disabled = !p.add.length;
 });
 sheet.addEventListener('change', async e => {
+  setTimeout(() => { for (const [id, f] of [['remind', stRemind], ['fan', stFan]]) { const x = $('#s-' + id); if (x) x.textContent = f(); } });
   const t = e.target; if (t.dataset.on) { S.cfg.on[t.dataset.on] = t.checked; save(); }
+  const rk = t.dataset.r || t.dataset.t;
+  if (rk) { const i = sheet.querySelector(`[data-t=${rk}]`), on = sheet.querySelector(`[data-r=${rk}]`).checked; i.disabled = !on; S.cfg[rk] = on ? i.value || (rk === 'r1' ? '14:00' : '20:00') : null; S.meta.profDirty = true; save(); render(); Cloud.sync(); }
   if (t.id === 'sound') { S.cfg.sound = t.checked; save(); }
   if (t.classList.contains('sw')) sfx(t.checked ? 'on' : 'off', S.cfg.sound || t.id === 'sound');
   if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; if (pushState && pushState !== 'on') toast(PUSH[pushState] || PUSH.error); }
@@ -218,7 +236,7 @@ function drawLive() {
   const n = (D[today()] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
   L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
 }
-L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; navigator.vibrate?.(25); snd('rep'); party(n - 1, n); drawLive(); });
+L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; navigator.vibrate?.(25); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); });
 L.addEventListener('keydown', e => { if (e.target.id === 'pad' && [' ', 'Enter'].includes(e.key) && !e.repeat) { e.preventDefault(); ln++; snd('rep'); drawLive(); $('#pad').focus(); } });
 // systemowe „wstecz” w trakcie liczenia zapisuje, a nie gubi
 L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n, today(), true), 0); });
@@ -266,10 +284,11 @@ Cloud.init({
   react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { catchUp(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => { if (S.join && Cloud.enabled) setTimeout(() => { if (!Cloud.user()) askLogin(); }, 1500); });
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
-let dayNow = today(); setInterval(() => { if (dayNow !== today()) { flush(); dayNow = at = today(); if (!sheet.open && !L.open) render(); } }, 30000);
+let dayNow = today(), nudgeNow = ''; setInterval(() => {
+  const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = today(); if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = e.data.hash || 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }
