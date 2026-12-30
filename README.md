@@ -1,7 +1,7 @@
 # Pompki
 Licznik pompek na telefon (PWA, czysty HTML/CSS/JS). Bliźniak aplikacji badmintona: GitHub Pages + ten sam projekt Supabase.
 
-- `js/core.js` logika (testy: `node test/core.test.js`), `js/app.js` ekrany, `js/cloud.js` chmura, `sw.js` praca bez sieci i powiadomienia
+- `js/core.js` logika (testy: `node test/core.test.js`), `js/app.js` ekrany telefonu, `js/desk.js` i `css/desk.css` osobny widok na komputer (mysz i okno od 900 px, skala `--z` od 1700 px), `js/cloud.js` chmura, `sw.js` praca bez sieci i powiadomienia
 - `supabase/pompki.sql` tabele i reguły dostępu, `supabase/functions/pompki-push` wysyłka powiadomień
 - Po zmianie plików podbić `V` w `sw.js` i `?v=` w `index.html`
 

@@ -5,8 +5,17 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 const blank = () => ({ v: 1, role: 'owner', sets: [], events: [], pend: null, meta: {}, cfg: { name: 'Krzysztof', fan: 'Julia', goal: 60, on: {}, sound: true, r1: '14:00', r2: '20:00' } });
 const today = () => C.ymd();
-let S = blank(), D = {}, tab = 'dzis', per = 'month', at = today(), rank = 'day', flushT = 0, netTxt = '', installEv = null, pushState = '';
+let S = blank(), D = {}, tab = 'dzis', per = 'month', at = today(), rank = 'day', sel = today(), flushT = 0, netTxt = '', installEv = null, pushState = '';
 try { const r = JSON.parse(localStorage.getItem(KEY)); if (r?.v === 1) S = { ...S, ...r, cfg: { ...S.cfg, ...r.cfg } }; else if (DEMO) seed(); } catch (_) { if (DEMO) seed(); }
+/* PC = mysz (bez licznika nosem), DESK = PC z oknem od 900 px: osobny układ całej aplikacji (js/desk.js, css/desk.css) */
+const mPC = matchMedia('(hover:hover) and (pointer:fine)'), PC = () => mPC.matches; let DESK = false;
+function layout() {
+  const was = DESK, H = document.documentElement; DESK = PC() && innerWidth >= 900; H.classList.toggle('desk', DESK);
+  // duży monitor: ten sam układ komputerowy w większej skali, żeby nie był mały na środku
+  const z = DESK && innerWidth >= 1700 && innerHeight >= 880 ? Math.min(1.9, innerWidth / 1440, innerHeight / 800) : 1;
+  H.style.setProperty('--z', z.toFixed(3)); return was !== DESK;
+}
+layout();
 const calc = () => { D = C.byDay(S.sets); };
 function save() { calc(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { if (!DEMO) toast('Telefon nie pozwala zapisać danych. Sprawdź wolne miejsce.'); } }
 const fan = () => S.role === 'fan';
@@ -123,6 +132,8 @@ function hint() {
 const RE = { heart: '❤️', strong: '💪', yum: '😋', clap: '👏' };
 const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>`;
 const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(e.at)) === today()); return r.length ? `<button class="thx" data-a="sent">${esc(S.cfg.fan)} reaguje: ${r.map(e => RE[e.react]).join(' ')}</button>` : ''; };
+const liveBtn = () => PC() ? '<button class="btn wide off" data-a="live" aria-disabled="true">Licz na żywo</button>' : '<button class="btn go wide" data-a="live">Licz na żywo</button>';
+function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${i + 1}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
 const V = {
   dzis() {
     const t = today(), n = D[t] || 0, g = S.cfg.goal, st = C.streak(D, t), sets = S.sets.filter(s => !s.del && s.day === t).sort((a, b) => a.at - b.at), left = g - n;
@@ -133,7 +144,7 @@ const V = {
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
     <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${st ? C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij') : 'Zacznij nową serię dni'}</span></div>
     ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>
-    <button class="btn go wide" data-a="live">Licz na żywo</button>${hint()}${thanks()}`}</div><div>
+    ${liveBtn()}${hint()}${thanks()}`}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
   },
@@ -142,7 +153,7 @@ const V = {
     if (per === 'week') { a = C.weekStart(at); b = C.addDays(a, 6); title = C.fmtWeek(a); prev = [C.addDays(a, -7), C.addDays(a, -1)]; body = bars(weekList(a), g, 'wk week'); }
     else if (per === 'month') {
       const m = at.slice(0, 7), pm = C.addMonths(m, -1); a = m + '-01'; b = `${m}-${C.monthDays(m)}`; title = C.fmtMonth(m); prev = [pm + '-01', pm + '-31'];
-      body = `<div class="cal">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(a))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${i + 1}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`;
+      body = calGrid(m);
     } else { const y = +at.slice(0, 4); a = y + '-01-01'; b = y + '-12-31'; title = String(y); prev = [y - 1 + '-01-01', y - 1 + '-12-31']; body = bars(C.MIES.map((n, i) => { const m = `${y}-${C.pad(i + 1)}`; return { a: 'month', d: m, v: C.sumRange(D, m + '-01', m + '-31'), l: C.MIES_S[i], t: n }; }), 1, 'yr'); }
     const sum = C.sumRange(D, a, b), days = Object.keys(D).filter(d => d >= a && d <= b).length, ps = C.sumRange(D, ...prev), diff = sum - ps, cur = a <= t && b >= t;
     return `<div class="seg">${[['week', 'Tydzień'], ['month', 'Miesiąc'], ['year', 'Rok']].map(([k, l]) => `<button data-a="per" data-k="${k}" aria-pressed="${per === k}">${l}</button>`).join('')}</div>
@@ -167,11 +178,17 @@ function feed() {
     return `
     ${S.events.length ? S.events.slice(0, 40).map(e => `<article class="msg"><time>${when(e)}</time><b>${esc(e.title)}</b><p>${esc(e.body)}</p>${fan() ? reBar(e) : e.react ? `<span class="got">${RE[e.react]} od: ${esc(S.cfg.fan)}</span>` : ''}</article>`).join('') : `<p>${fan() ? 'Pierwsza wiadomość pojawi się, gdy na liczniku przybędzie pompek.' : 'Zapisz pompki, a pojawi się tu pierwsza wiadomość.'}</p>`}`;
 }
+let shown = '';
 function render() {
   calc();
-  $('#view').innerHTML = (DEMO ? `<div class="note"><span>${fan() ? 'Oglądasz telefon Julii.' : 'Podgląd. Styczeń i luty są z Twoich zrzutów, grudzień jest przykładowy.'}</span><button class="txt" data-a="swap">${fan() ? 'Wróć' : 'Telefon Julii'}</button></div>` : '') + V[tab]();
-  if (Cloud.enabled && !DEMO) $('#view').insertAdjacentHTML('afterbegin', !Cloud.ready() ? '' : !Cloud.user() ? `<div class="note"><span>Zaloguj się, żeby pompki były bezpieczne w chmurze.</span><button class="txt" data-a="settings">Zaloguj</button></div>` : fan() && pushState !== 'on' ? `<div class="note"><span>Włącz powiadomienia, żeby wiedzieć, kiedy ${esc(S.cfg.name)} ćwiczy.</span><button class="txt" data-a="pushon">Włącz</button></div>` : !fan() && !pushState && (S.cfg.r1 || S.cfg.r2) ? `<div class="note"><span>Włącz powiadomienia, żeby dostawać przypomnienia o pompkach.</span><button class="txt" data-a="pushon">Włącz</button></div>` : '');
-  $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${I[k]}</svg>${l}</button>`).join('');
+  const html = (DEMO ? `<div class="note"><span>${fan() ? 'Oglądasz telefon Julii.' : 'Podgląd. Styczeń i luty są z Twoich zrzutów, grudzień jest przykładowy.'}</span><button class="txt" data-a="swap">${fan() ? 'Wróć' : 'Telefon Julii'}</button></div>` : '') + (DESK ? DV[tab] : V[tab])();
+  const bar = !Cloud.enabled || DEMO ? '' : (!Cloud.ready() ? '' : !Cloud.user() ? `<div class="note"><span>Zaloguj się, żeby pompki były bezpieczne w chmurze.</span><button class="txt" data-a="settings">Zaloguj</button></div>` : fan() && pushState !== 'on' ? `<div class="note"><span>Włącz powiadomienia, żeby wiedzieć, kiedy ${esc(S.cfg.name)} ćwiczy.</span><button class="txt" data-a="pushon">Włącz</button></div>` : !fan() && !pushState && (S.cfg.r1 || S.cfg.r2) ? `<div class="note"><span>Włącz powiadomienia, żeby dostawać przypomnienia o pompkach.</span><button class="txt" data-a="pushon">Włącz</button></div>` : '');
+  if (shown !== bar + html) {
+    const f = document.activeElement?.id, keep = [...$('#view').querySelectorAll('input')].map(i => [i.id, i.dataset.d, i.value]);
+    $('#view').innerHTML = shown = bar + html;
+    for (const [id, d, v] of keep) { const i = document.getElementById(id); if (i && i.dataset.d === d) { i.value = v; if (f === id) i.focus(); } }
+  }
+  $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${I[k]}</svg>${l}</button>`).join('') + (DESK ? `${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
   $('#net').textContent = netTxt;
 }
 function go(k) { if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
@@ -180,7 +197,7 @@ addEventListener('hashchange', route);
 
 /* --- okna --- */
 const sheet = $('#sheet');
-function open(title, html) { sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function open(title, html) { sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
 sheet.addEventListener('close', () => { if (S.meta.profDirty) Cloud.sync(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
 const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
@@ -188,26 +205,27 @@ const reps = () => parseInt($('#reps').value, 10) || 0;
 function other(day) { open(day === today() ? 'Ile pompek?' : C.fmtDay(day, true), `${pm(25)}<button class="btn go wide" data-a="save" data-d="${day}">Zapisz</button>`); $('#reps').select(); }
 function edit(id) { const s = S.sets.find(x => x.id === id); open('Popraw serię', `<p class="dim">${C.fmtDay(s.day, true)}${s.at ? ', ' + hour(s.at) : ''}</p>${pm(s.reps)}<div class="stack"><button class="btn go" data-a="update" data-id="${id}">Zapisz</button><button class="btn bad" data-a="del" data-id="${id}">Usuń serię</button></div>`); }
 function day(d) {
+  if (DESK) { sel = d; if (tab === 'historia') { at = d; return render(); } at = d; location.hash = 'historia'; return; }
   if (d > today()) return; const l = S.sets.filter(s => !s.del && s.day === d).sort((a, b) => a.at - b.at);
   open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => `<button style="background:var(--up)" data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
 }
 const PUSH = { on: 'Powiadomienia włączone', denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.', error: 'Nie udało się włączyć powiadomień. Spróbuj z internetem.' };
 const ON = [['goal', 'Cel dnia zrobiony'], ['more', 'Każda seria ponad cel'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku'], ['start', 'Pierwsza seria dnia']];
 /** Zwijana grupa ustawień: po zwinięciu widać stan, otwarta jest najwyżej jedna. */
-const grp = (id, title, state, html) => `<details name="set" id="g-${id}"><summary><span>${title}<small id="s-${id}">${state}</small></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div>${html}</div></details>`;
+const grp = (id, title, state, html) => `<details ${DESK ? 'open' : 'name="set"'} id="g-${id}"><summary><span>${title}<small id="s-${id}">${state}</small></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div>${html}</div></details>`;
 const stRemind = () => [S.cfg.r1, S.cfg.r2].filter(Boolean).join(' i ') || 'Wyłączone';
 const stFan = () => { const n = ON.filter(([k]) => S.cfg.on[k] !== false).length; return n === ON.length ? 'O wszystkim' : n ? `${n} z ${ON.length} rodzajów` : 'Wyłączone'; };
 function settings() {
   const u = Cloud.user(), c = S.cfg;
   const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>
     <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : login();
-  open('Ustawienia', `${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
+  open('Ustawienia', `<div class="cfgs">${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
   ${grp('remind', 'Przypomnienia dla Ciebie', stRemind(), [['r1', 'Gdy nic nie zrobiłeś'], ['r2', 'Gdy cel niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join(''))}
   ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
   ${fan() || (Cloud.enabled && !u) ? `<section><h2>Konto</h2>${account}</section>` : grp('acc', 'Konto', u ? esc(u.email) : 'Tylko ten telefon', account)}
   ${fan() ? '' : grp('data', 'Dane', 'Wklejanie z arkusza i kopia', `<div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}</div>`)}
   <label class="row"><span>Dźwięki</span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label>
-  ${installEv ? '<button class="btn go wide" data-a="install" style="margin-top:16px">Zainstaluj na telefonie</button>' : ''}`);
+  ${installEv && !DESK ? '<button class="btn go wide" data-a="install" style="margin-top:16px">Zainstaluj na telefonie</button>' : ''}</div>`);
 }
 const sent = () => open('Wysłane wiadomości', feed().replaceAll('class="msg"', 'class="msg up"'));
 const login = () => `<p class="dim">To samo konto co w badmintonie.</p><div class="stack"><button class="btn go" data-a="google">Zaloguj przez Google</button></div><label class="f">E-mail<input id="mail" type="email" autocomplete="username"></label><label class="f">Hasło<input id="pass" type="password" autocomplete="current-password"></label><p class="bad" id="err"></p><button class="btn wide" data-a="email" style="margin-top:12px">Zaloguj e-mailem</button>`;
@@ -231,7 +249,9 @@ sheet.addEventListener('change', async e => {
 
 /* --- licznik na żywo: telefon na podłodze, nos albo palec dotyka ekranu --- */
 const L = $('#live'); let ln = 0, last = 0, lock = null;
-function live() { ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
+function live() {
+  if (PC()) return toast('Na komputerze nie policzysz pompek nosem. Wpisz liczbę albo weź telefon.', '', null, 'pc', 4500);
+  ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
 function drawLive() {
   const n = (D[today()] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
   L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
@@ -244,13 +264,13 @@ L.addEventListener('close', () => { lock?.release().catch(() => {}); lock = null
 
 /* --- wszystkie przyciski --- */
 const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { open('Skopiuj ręcznie', `<textarea readonly>${esc(t)}</textarea>`); } };
-function move(n) { if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= today().slice(0, 7), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
+function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= today().slice(0, 7), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
 const ACT = {
   tab: d => { if (location.hash !== '#' + d.k) location.hash = d.k; else go(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
   save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: d => { const n = reps(); if (n < 1) return $('#reps').focus(); change(d.id, n); sheet.close(); }, del: d => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); },
   pm: d => { $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
-  per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; render(); },
-  rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; location.hash = 'historia'; },
+  per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = sel = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; sel = Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() || (d.d === today().slice(0, 7) ? today() : at); render(); },
+  rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; location.hash = 'historia'; },
   react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}`); Cloud.sync(); },
@@ -262,13 +282,31 @@ const ACT = {
   livex: () => { ln = 0; L.close(); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
   google: () => Cloud.google(), email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else sheet.close(); }, logout: async () => { await Cloud.out(); sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
   invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
-  install: async () => { sheet.close(); await installEv.prompt(); installEv = null; },
+  install: async () => { sheet.close(); await installEv.prompt(); installEv = null; render(); },
 };
 document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#pad')) setTimeout(snd, 0, 'tap'); }, true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
 let tx = null; $('#view').addEventListener('touchstart', e => { tx = tab === 'historia' && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.changedTouches[0].clientX - tx[0], y = e.changedTouches[0].clientY - tx[1]; tx = null; if (Math.abs(x) > 60 && Math.abs(y) < 45) move(x < 0 ? 1 : -1); });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (DESK) render(); });
+
+/* --- komputer --- */
+const DV = DeskViews({ C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
+const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
+ACT.qadd = d => quick(d.i);
+document.addEventListener('input', e => { if (/^q-/.test(e.target.id)) e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+document.addEventListener('keydown', e => {
+  if (/^q-/.test(e.target.id) && e.key === 'Enter') { e.preventDefault(); return quick(e.target.id); }
+  if (!DESK || sheet.open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (/^\d$/.test(e.key)) document.querySelector('[id^=q-]')?.focus(); // wystarczy zacząć pisać liczbę
+  if (tab === 'historia' && /^Arrow(Left|Right)$/.test(e.key)) move(e.key === 'ArrowLeft' ? -1 : 1);
+});
+// bez powiększania palcami; Ctrl z plusem na komputerze dalej działa
+for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+if (!PC()) try { screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 
 /* --- start --- */
 const q = new URLSearchParams(location.search);
@@ -285,7 +323,7 @@ Cloud.init({
 }).then(() => { if (S.join && Cloud.enabled) setTimeout(() => { if (!Cloud.user()) askLogin(); }, 1500); });
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
-  const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = today(); if (!sheet.open && !L.open) render(); } }, 30000);
+  const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = e.data.hash || 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });

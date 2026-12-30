@@ -1,0 +1,36 @@
+/* Komputer (html.desk): menu z boku, ekrany z js/desk.js. --z powiększa ten sam układ na dużym monitorze. */
+.desk body{zoom:var(--z,1)}
+.desk{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+.desk #app{max-width:none;margin:0;min-height:calc(100dvh/var(--z,1));display:block}
+.desk main{margin-left:216px;padding:28px 40px 32px;max-width:1360px}
+@media(min-width:1580px){.desk main{margin-right:auto}}
+.desk .top{position:fixed;left:0;top:0;width:216px;padding:24px 20px 0;z-index:6}.desk .top .ico{display:none}.desk .top #net{position:absolute;top:74px;left:20px;margin:0}
+.desk nav{position:fixed;inset:0 auto 0 0;width:216px;max-width:none;margin:0;flex-direction:column;gap:6px;padding:104px 12px 18px;border-radius:0}
+.desk nav button{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:14px;height:50px;padding:0 14px;font-size:17px}
+.desk nav .cfg{margin-top:auto}.desk nav .inst{margin-top:auto;background:var(--mango);color:var(--on);justify-content:center;font-weight:700;font-size:16px}.desk nav .inst+.cfg{margin-top:0}
+.desk button:not(:disabled):hover{filter:brightness(1.16)}.desk nav button:hover{color:var(--ink)}.desk nav .inst:hover{color:var(--on)}
+.desk h1{font-size:30px}.desk section{margin-top:24px}.desk .d-today>div>section:first-child,.desk .d-hist>div>section:first-child{margin-top:0}
+.d-today{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:56px}
+.d-hero{position:relative;height:clamp(200px,calc(36vh/var(--z,1)),330px);margin-top:2px}.d-hero .big{position:absolute;left:0;top:0;z-index:1}.d-hero .big .n{font-size:110px}
+.desk .d-hero .scene{position:absolute;right:0;bottom:0;margin:0;height:100%;width:auto;max-width:100%}
+.d-add{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.2fr);gap:14px;align-items:stretch}.d-add .quick{grid-template-columns:repeat(4,1fr);margin:0}
+.entry{display:flex;gap:8px}.entry .btn{flex:none}.entry input{font:600 28px/1 var(--num);text-align:center;height:60px;border:2px solid var(--mango)}.entry .btn{height:60px;padding:0 20px}.entry input::placeholder{color:var(--line)}
+.tip{color:var(--dim);font-size:15px;margin:8px 0 14px}
+.btn.off{opacity:.45;font-weight:600}
+.desk .wk{height:150px}.desk .week{height:150px}.desk .yr{height:140px;margin:0}
+.cal.mini{margin-top:0;gap:4px}.desk .cal.mini button{aspect-ratio:auto;height:clamp(30px,calc(5.1vh/var(--z,1)),44px);flex-direction:row;gap:6px;font-size:12px;border-radius:7px}.cal.mini b{font-size:15px}
+.d-hist{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:52px}
+.d-hist .step{justify-content:flex-start;gap:6px}.d-hist .step h1{flex:none;min-width:7.4em;font-size:30px}
+.cal.full{margin-top:10px;gap:7px}.desk .cal.full button{aspect-ratio:auto;height:clamp(58px,calc(10.6vh/var(--z,1)),92px);font-size:15px}.cal.full b{font-size:23px}
+.cal .pick{outline:3px solid var(--pink);outline-offset:-3px}
+.d-hist .sum .n{font-size:48px}.d-hist .sum{align-items:center;gap:16px;margin-top:16px}
+.desk h2 .r{float:right;color:var(--mango)}.d-day .sets{margin:12px 0}.d-day .entry{margin-top:12px}.d-day .entry input,.d-day .entry .btn{height:52px}
+.desk .facts{grid-template-columns:1.9fr 1fr 1.25fr 1.1fr 1fr;align-items:end;margin:0}.desk .facts .main{grid-column:auto}.desk .facts .main .n{font-size:60px}
+.d-rank{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}.d-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 32px}
+.desk .kib{columns:2;column-gap:24px}.desk .kib h1,.desk .kib .lead{column-span:all}.desk .msg{break-inside:avoid}
+.desk #sheet{margin:auto;border-radius:22px;max-width:460px;padding:24px;max-height:calc(92dvh/var(--z,1))}.desk #sheet.wide{max-width:900px}
+.desk .cfgs{columns:2;column-gap:32px}.desk .cfgs>*{break-inside:avoid}.desk .cfgs summary{pointer-events:none;min-height:54px}.desk .cfgs summary svg{display:none}
+.desk #toast{inset:auto 28px 28px auto;width:380px;margin:0}.desk #float{width:calc(100vw/var(--z,1));height:calc(100dvh/var(--z,1))}
+.desk .note{max-width:900px}
+/* telefon obrócony w przeglądarce: zainstalowaną aplikację blokuje manifest */
+#turn{display:none}@media(orientation:landscape) and (pointer:coarse) and (max-height:520px) and (min-width:560px){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:50;background:var(--bg);font-size:22px;font-weight:700}}
