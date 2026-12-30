@@ -1,11 +1,11 @@
 /* Pompki: ekrany komputera. Dane i drobne klocki dostają z app.js; telefon tego pliku nie używa. */
 window.DeskViews = k => {
-  const { C, esc, today, hour, bars, weekList, calGrid, figure, fan } = k;
+  const { C, esc, today, bars, weekList, calGrid, figure, fan } = k;
   const entry = (id, day, label) => `<div class="entry"><input id="q-${id}" data-d="${day}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${label}"><button class="btn go" data-a="qadd" data-i="q-${id}">Zapisz</button></div>`;
   const chips = day => { const l = k.S().sets.filter(s => !s.del && s.day === day).sort((a, b) => a.at - b.at); return l.length ? `<div class="sets">${l.map(s => k.setBtn(s)).join('')}</div>` : '<p class="dim">Jeszcze nic.</p>'; };
   return {
     dzis() {
-      const S = k.S(), D = k.D(), t = today(), n = D[t] || 0, g = S.cfg.goal, left = g - n, st = C.streak(D, t), wd = C.DNI[C.weekday(t)], ev = S.events[0];
+      const S = k.S(), D = k.D(), t = today(), n = D[t] || 0, g = S.cfg.goal, left = g - n, st = C.streak(D, t), wd = C.DNI[C.weekday(t)];
       return `${k.nudge()}<div class="d-today"><div>
       <h1>${fan() ? esc(S.cfg.name) + ' dzisiaj' : wd[0].toUpperCase() + wd.slice(1) + ', ' + C.fmtDay(t)}</h1>
       <div class="d-hero"><div class="big"><span class="n">${n}</span><span class="of">${n >= g ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7 12.400 3.400 3.400L17 9"/></svg>' : ''}z ${g}</span></div>
@@ -28,7 +28,7 @@ window.DeskViews = k => {
       <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}${prev ? `<br><span class="dim">O ${C.num(Math.abs(diff))} ${diff >= 0 ? 'więcej' : 'mniej'} niż miesiąc wcześniej</span>` : ''}</span></div></div>
       <div><section class="d-day"><h2>${C.fmtDay(sel, true)}</h2><p class="dim">${C.DNI[C.weekday(sel)]}, razem ${C.pompki(D[sel] || 0)}</p>${chips(sel)}${fan() || sel > t ? '' : entry('day', sel, 'Dopisz pompki do tego dnia')}</section>
       <section><h2>Tydzień ${C.fmtWeek(w)}<span class="n r">${C.num(ws)}</span></h2>${bars(weekList(w).map(x => ({ ...x, now: x.d === sel })), g, 'wk')}</section>
-      <section><h2>Rok ${y}<span class="n r">${C.num(ys)}</span></h2>${String(y) === k.today().slice(0, 4) ? k.goalBar('year') : ''}${bars(year, 1, 'yr')}</section></div></div>`;
+      <section><h2>Rok ${y}<span class="n r">${C.num(ys)}</span></h2>${y === t.slice(0, 4) ? k.goalBar('year') : ''}${bars(year, 1, 'yr')}</section></div></div>`;
     },
     rekordy() {
       const D = k.D(), t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), yg = C.yearGoal(D, +y, t, k.S().cfg.up, k.S().cfg.goal), ls = C.longestStreak(D), best = C.ranking(D, 'day')[0];

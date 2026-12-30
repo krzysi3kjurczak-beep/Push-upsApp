@@ -1,5 +1,5 @@
-const V = 38, CACHE = 'pompki-v' + V;
-const ASSETS = ['./', './index.html', `./css/app.css?v=${V}`, `./css/desk.css?v=${V}`, ...['config', 'core', 'sound-data', 'sounds', 'cloud', 'desk', 'app'].map(f => `./js/${f}.js?v=${V}`), './manifest.json',
+const V = 39, CACHE = 'pompki-v' + V;
+const ASSETS = ['./', './index.html', `./css/app.css?v=${V}`, `./css/desk.css?v=${V}`, ...['config', 'core', 'sound-data', 'sounds', 'cloud', 'desk', 'app'].map(f => `./js/${f}.js?v=${V}`), './js/vendor/supabase-2.121.0.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png', './icons/icon.svg', './sounds/pompki-powiadomienie.mp3?v=29',
   ...[500, 600, 700].flatMap(w => [`./fonts/barlow-latin-${w}.woff2`, `./fonts/barlow-latin-ext-${w}.woff2`]), './fonts/cascadia-mono-600.woff2'];
 const fill = () => caches.open(CACHE).then(c => c.addAll(ASSETS));
@@ -16,7 +16,11 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   const nav = e.request.mode === 'navigate';
-  if (nav) return e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put('./index.html', k))); } return r; }).catch(() => caches.match('./index.html')));
+  if (nav) { // świeża strona z sieci, ale słaby zasięg nie wstrzymuje otwarcia: po 1,2 s pokazujemy tę z telefonu
+    const net = fetch(e.request, { cache: 'no-cache' }).then(async r => { if (r.ok) await (await caches.open(CACHE)).put('./index.html', r.clone()); return r; });
+    e.waitUntil(net.catch(() => {}));
+    return e.respondWith(Promise.race([net.catch(() => null), new Promise(ok => setTimeout(ok, 1200))]).then(async r => r || await caches.match('./index.html') || net));
+  }
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
 });
 

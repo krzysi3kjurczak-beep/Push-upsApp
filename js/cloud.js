@@ -4,11 +4,11 @@
   let sb = null, user = null, known = false, hooks = null, busy = null, again = false;
   const load = () => new Promise((ok, no) => {
     if (window.supabase) return ok();
-    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.append(s);
+    const s = document.createElement('script'); s.src = 'js/vendor/supabase-2.121.0.js'; s.onload = ok; s.onerror = no; document.head.append(s);
   });
   const must = r => { if (r.error) throw r.error; return r.data; };
 
-  /** hooks: { state(), save(), status(text), role(), changed() } */
+  /** Biblioteka jest częścią aplikacji (js/vendor): działa bez sieci i nie zmienia się sama. hooks: { state, save, toast, status, fresh, react, changed } */
   async function init(h) {
     hooks = h; if (!c.cloud) return;
     try { await load(); } catch (_) { h.status('offline'); return; }
@@ -22,17 +22,24 @@
   /* Każdy bajt z bazy liczy się do limitu wspólnego z badmintonem, więc są dwie drogi:
      push = wysyła zapisane rzeczy i nic nie pobiera, gdy drugi telefon i tak da znać na żywo; sync = pyta też „co nowego od ostatniego razu”. */
   let want = false, last = 0;
-  const live = () => ch?.state === 'joined' && Date.now() - last < 3e5;
+  const live = () => ch?.state === 'joined' && Date.now() - last < 9e5;
+  let fails = 0, retry = 0, lazyT = 0;
   function go(pull) {
     if (!sb || !user || !navigator.onLine) return Promise.resolve();
-    if (pull || !live()) want = true;
+    if (pull || !live() && !document.hidden) want = true; // w tle nic nie pobieramy, powrót na ekran i tak pyta
     if (busy) { again = true; return busy; }
-    busy = run().then(() => hooks.status('ok'), e => { console.warn('sync', e); hooks.status('error'); })
+    clearTimeout(lazyT); lazyT = 0;
+    busy = run().then(() => { fails = 0; hooks.status('ok'); }, e => { console.warn('sync', e); hooks.status('error'); clearTimeout(retry); if (fails < 6) retry = setTimeout(sync, 15e3 * 2 ** fails++); })
       .finally(() => { busy = null; if (again) { again = false; go(want); } });
     return busy;
   }
   const sync = () => go(true), push = () => go(false);
-  const poke = () => Date.now() - last < 3000 ? Promise.resolve() : sync(); // powiadomienie push zwykle idzie w parze z sygnałem na żywo
+  // powiadomienie push zwykle idzie w parze z sygnałem na żywo; aplikacja w tle i tak pyta zaraz po powrocie na ekran
+  const poke = () => document.hidden || Date.now() - last < 3000 ? Promise.resolve() : sync();
+  // szybko dopisywane serie i znaczniki wiadomości mogą chwilę poczekać: jedno wywołanie zamiast kilku; wyjście z aplikacji wysyła od razu
+  const lazy = (ms = 4000) => { clearTimeout(lazyT); lazyT = setTimeout(push, ms); };
+  // zapas, gdyby sygnał na żywo zginął: co 5 minut, a przy działającym połączeniu co 15
+  const poll = () => { if (!document.hidden && !live()) sync(); };
 
   // Pokój na żywo: nazwa to tajny kod zaproszenia. Idzie nim tylko „coś nowego” i rodzaj reakcji; dane zawsze z bazy.
   let ch = null, chName = '';
@@ -42,7 +49,7 @@
     ch = sb.channel(name).on('broadcast', { event: 'sync' }, () => sync()).on('broadcast', { event: 'react' }, m => hooks.react(m.payload?.k)); ch.subscribe();
   }
   const tell = (event, payload = {}) => { try { ch?.send({ type: 'broadcast', event, payload })?.catch?.(() => {}); } catch (_) {} };
-  document.addEventListener('visibilitychange', () => { if (hooks) room(); });
+  document.addEventListener('visibilitychange', () => { if (!hooks) return; if (document.hidden && lazyT) push(); room(); });
 
   async function run() {
     let st = hooks.state(), out = false;
@@ -103,7 +110,8 @@
   }
   /** Odpowiedź pompki_pull zawiera tylko zmiany; czego w niej nie ma, zostaje jak było. */
   function merge(st, r, fan) {
-    const p = r.p; if (p) { st.meta.code = p.code; if (!st.meta.profDirty) { st.cfg.name = p.name; st.cfg.goal = p.goal; st.cfg.ch = p.ch || null; st.cfg.cd = p.cd; st.cfg.up = p.up || null; if (!fan) { st.cfg.r1 = p.r1 || null; st.cfg.r2 = p.r2 || null; } } }
+    if (r.np) { delete st.meta.push; st.meta.np = true; }
+    const p = r.p; if (p) { st.meta.code = p.code; if (!st.meta.profDirty) { st.cfg.name = p.name; st.cfg.goal = p.goal; st.cfg.ch = p.ch || null; st.cfg.cd = p.cd; st.cfg.dw = p.dw || 127; st.cfg.up = p.up || null; if (!fan) { st.cfg.r1 = p.r1 || null; st.cfg.r2 = p.r2 || null; } } }
     const map = new Map(st.sets.map(s => [s.id, s]));
     for (const [id, day, reps, at, del] of r.s || []) {
       const l = map.get(id); if (l?.dirty) continue; const n = { id, day, reps, at, del: !!del, upd: Date.now() };
@@ -127,32 +135,32 @@
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, x => x.charCodeAt(0)) });
     must(await sb.rpc('pompki_save_push', { p_sub: sub.toJSON() })); return 'on';
   }
-  /** Przy każdym starcie: zgoda jest, więc serwer ma znać aktualny adres tego telefonu. Nieznany = unieważniony, bierzemy nowy. */
+  /** Raz na dobę: zgoda jest, więc serwer ma znać aktualny adres tego telefonu. Nieznany = unieważniony, bierzemy nowy. */
   async function pushHeal() {
     if (!sb || !user || !('serviceWorker' in navigator && 'PushManager' in window) || Notification.permission !== 'granted') return '';
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     if (sub) {
+      const k = sub.endpoint.slice(-24) + user.id, m = hooks.state().meta; if (m.push?.k === k && Date.now() - m.push.t < 864e5) return 'on';
       const r = await sb.rpc('pompki_push_ok', { p_endpoint: sub.endpoint });
-      if (r.error) return pushOn(); // baza bez tej funkcji: zapisujemy adres, który telefon ma teraz
-      if (r.data) return 'on';
+      if (r.error) throw r.error;
+      if (r.data) { m.push = { k, t: Date.now() }; hooks.save(); return 'on'; }
       await sub.unsubscribe().catch(() => {});
     }
     return pushOn();
   }
   async function pushOff() {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-    if (sub) { await sb.rpc('pompki_drop_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+    delete hooks.state().meta.push; if (sub) { await sb.rpc('pompki_drop_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
   }
   const call = async (fn, a) => { const { error } = await sb.rpc(fn, a); if (!error) { await sync(); tell('sync'); } return error?.message || ''; };
-  const setReward = async t => { const { error } = await sb.rpc('pompki_set_reward', { p_text: t }); if (!error) { await sync(); tell('sync'); } return error?.message || ''; };
   const openGift = async () => { const { data, error } = await sb.rpc('pompki_gift', { p_open: true }); if (!error) tell('sync'); return error ? null : data?.[0]; };
   window.Cloud = {
-    setReward, openGift, setChallenge: (s, n, t) => call('pompki_set_challenge', { p_start: s, p_days: n, p_text: t }), restart: () => call('pompki_ch_restart', {}), cheer: t => call('pompki_cheer', { p_text: t }), fanCopy: v => call('pompki_fan_copy', { p_on: v }), fanRemind: v => call('pompki_fan_remind', { p_at: v }),
-    init, sync, push, poke, pushHeal, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
-    google: () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
-    email: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },
+    setReward: t => call('pompki_set_reward', { p_text: t }), openGift, setChallenge: (s, n, t, w) => call('pompki_plan_challenge', { p_start: s, p_days: n, p_text: t, p_dow: w }), restart: () => call('pompki_ch_restart', {}), cheer: t => call('pompki_cheer', { p_text: t }), fanCopy: v => call('pompki_fan_copy', { p_on: v }), fanRemind: v => call('pompki_fan_remind', { p_at: v }),
+    init, sync, push, poke, lazy, poll, pushHeal, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
+    google: () => sb?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
+    email: async (email, password) => { if (!sb) return 'net'; const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },
     // zakres „local”: wylogowuje tylko tę przeglądarkę
-    out: async () => { try { await pushOff(); } catch (_) {} await sb.auth.signOut({ scope: 'local' }); },
+    out: async () => { try { await pushOff(); } catch (_) {} await sb?.auth.signOut({ scope: 'local' }); },
     link: code => `${here()}?kibic=${code}`,
   };
 })();

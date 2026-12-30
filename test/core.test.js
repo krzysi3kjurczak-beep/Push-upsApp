@@ -44,6 +44,14 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.equal(C.challenge(mk(5, [2]), '2027-01-01', '2027-01-05', 5).lost, true); A.equal(C.challenge(mk(5), '2027-01-01', '2027-01-05', 5).over, true); A.equal(C.challenge(mk(60, [2, 9]), '2027-01-01', C.addDays('2027-01-01', 59), 60).over, true);
   const m = C.message({ days: mk(7), day: '2027-01-07', before: 0, after: 10, goal: 60, name: 'K', ch: '2027-01-01', len: 14, rnd: r }); A.ok(/7 z 14/.test(m.title));
 }
+{ // dni tygodnia: tylko pn-pt, weekend wolny
+  const wk = C.challenge({}, '2027-01-01', '2027-01-02', 30, 31); A.deepEqual([wk.tot, wk.start, wk.end, wk.spare, wk.free, wk.nr], [21, '2027-01-01', '2027-01-29', 1, true, 1]);
+  const all = {}; for (let i = 0; i < 30; i++) { const d = C.addDays('2027-01-01', i); if (C.weekday(d) < 5) all[d] = 10; }
+  A.equal(C.challenge(all, '2027-01-01', '2027-01-29', 30, 31).over, true); A.equal(C.challenge(all, '2027-01-01', '2027-01-29', 30).lost, true);
+  A.equal(C.challenge({}, '2027-01-02', '2027-01-02', 14, 31).wait, 2); // start w sobotę = pierwszy dzień w poniedziałek
+  A.equal(C.dowTxt(31), 'od poniedziałku do piątku'); A.equal(C.dowTxt(21), 'pn, śr, pt');
+  A.equal(C.message({ days: { '2027-01-01': 5, '2027-01-02': 5 }, day: '2027-01-02', before: 0, after: 5, goal: 60, name: 'K', ch: '2027-01-01', len: 30, dow: 31, rnd: r }).kind, 'start');
+}
 { // zaczepne teksty: żaden nie wraca, zanim wyjdą wszystkie
   const used = [], seen = []; for (let i = 0; i < 61; i++) seen.push(msg(30, 21, { used, rnd: Math.random }).body.replace(/ ?Dołożył 9\. Do celu zostało 30\./, ''));
   A.equal(new Set(seen.slice(0, 30)).size, 30); A.equal(new Set(seen.slice(30, 60)).size, 30); for (let i = 1; i < 61; i++) A.notEqual(seen[i], seen[i - 1]); A.ok(used.length < 45);

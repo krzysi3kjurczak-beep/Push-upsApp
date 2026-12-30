@@ -22,7 +22,6 @@
   const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
   const plural = (n, a, b, c) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? b : c;
   const pompki = n => `${num(n)} ${plural(n, 'pompka', 'pompki', 'pompek')}`;
-  const pompkiB = n => `${num(n)} ${plural(n, 'pompkę', 'pompki', 'pompek')}`;
   const cap = t => t[0].toUpperCase() + t.slice(1);
   const dni = n => `${num(n)} ${plural(n, 'dzień', 'dni', 'dni')}`;
 
@@ -142,7 +141,7 @@
     goal: [(n, a) => `💪 Dzisiaj ${n} zrobił już ${a}!`, (n, a) => `💪 Cel na dziś odhaczony: ${pompki(a)}`, (n, a) => `💪 ${n} dowiózł. ${pompki(a)} na liczniku`, (n, a) => `💪 Jest! ${n} ma dzisiejsze ${a}`],
     total: [(n, a, s, t) => `🎯 ${n} ma już ${num(t)} pompek w tym roku!`],
     more: [(n, a) => `🚀 ${n} robi jeszcze! Już ${a}`, (n, a) => `🚀 Celu mu było mało: ${pompki(a)} i liczy dalej`, (n, a) => `🚀 ${n} się rozkręcił. Teraz ${a}`, (n, a) => `🚀 Kto go zatrzyma? ${pompki(a)} dzisiaj`],
-    chal: [(n, a, s, t, l, c) => c.over ? `🎉 Wyzwanie ukończone: ${dni(c.len)}!` : `🎁 Wyzwanie: ${c.done} z ${c.len} dni`],
+    chal: [(n, a, s, t, l, c) => c.over ? `🎉 Wyzwanie ukończone: ${dni(c.tot)}!` : `🎁 Wyzwanie: ${c.done} z ${c.tot} dni`],
     set: [(n, a) => `💪 ${n} dołożył serię, ma już ${a}`, (n, a) => `💪 Kolejna seria! ${n} jest na ${a}`, (n, a) => `💪 ${n} pcha dalej: ${a}`],
     start: [(n, a) => `🙌 ${n} zaczął dzisiejsze pompki: ${a}`, (n, a) => `🙌 Pierwsze ${a} za nim. ${n} ćwiczy!`, (n, a) => `🙌 ${n} już na podłodze, ma ${a}`],
   };
@@ -170,7 +169,7 @@
     const i = l[Math.floor(rnd() * l.length)]; used?.push(key + i); return list[i];
   }
 
-  function message({ days, day, before, after, goal, name, on = {}, len, ch = null, rnd = Math.random, used = null }) {
+  function message({ days, day, before, after, goal, name, on = {}, ch = null, len, dow, rnd = Math.random, used = null }) {
     if (after <= before) return null;
     const hit = {}, others = Object.keys(days).filter(d => d !== day);
     const prevBest = others.reduce((m, d) => Math.max(m, days[d]), 0);
@@ -191,8 +190,8 @@
     }
     if (before < goal && after < goal && before > 0) hit.set = `Dołożył ${after - before}. Do celu zostało ${goal - after}.`;
     // wyzwanie: 10., 20. i ostatni dzień, liczone przy pierwszej serii dnia
-    const c = ch && before === 0 ? challenge(days, ch, day, len) : null;
-    if (c?.on && (c.done && c.done < c.len && (c.len < 20 ? c.done === Math.ceil(c.len / 2) : c.done % 10 === 0) || c.over)) hit.chal = c.over ? 'Nagroda czeka na otwarcie.' : `Zostało ${dni(c.len - c.nr)}.`;
+    const c = ch && before === 0 ? challenge(days, ch, day, len, dow) : null;
+    if (c?.on && !c.free && (c.done && c.done < c.tot && (c.tot < 20 ? c.done === Math.ceil(c.tot / 2) : c.done % 10 === 0) || c.over)) hit.chal = c.over ? 'Nagroda czeka na otwarcie.' : `Zostało ${dni(c.tot - c.nr)}.`;
     const each = { start: 'set', more: 'set', chal: 'ach' }, list = KINDS.filter(k => hit[k] && on[each[k] || k] !== false);
     if (!list.length) return null;
     const k = list[0], t = draw(TXT[k], 'T' + k, used, rnd);
@@ -203,16 +202,18 @@
     return { kind: k, title: t(name, after, st, mile, got.map(g => g.label).join('; '), c).slice(0, 140), body: rest.join(' ').slice(0, 400), day, total: after };
   }
 
+  /** Dni tygodnia wyzwania: bit 0 = poniedziałek, 127 = codziennie. */
+  const dowTxt = w => w === 127 ? 'codziennie' : w === 31 ? 'od poniedziałku do piątku' : w === 96 ? 'w weekendy' : ['pn', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'].filter((_, i) => w >> i & 1).join(', ');
   /**
-   * Wyzwanie: len kolejnych dni od startu; dni ratunkowe: poniżej 7 dni żaden, potem jeden na każde pełne 30 (co najmniej 1). nr = który dzień trwa, done = dni z pompkami, miss = opuszczone,
-   * over = ukończone (pompki 30. dnia albo ten dzień minął), lost = opuszczonych więcej niż spare.
+   * Wyzwanie: len dni od startu, ćwiczenia w dni z maski dow; pozostałe są wolne i niczego nie przerywają. Kopia w bazie: pompki_ch.
+   * tot = dni ćwiczeń, start/end = pierwszy i ostatni z nich, nr = który trwa, done = zrobione, miss = opuszczone, free = dziś wolne,
+   * spare = dni ratunkowe (poniżej 7 dni ćwiczeń żaden, potem jeden na każde pełne 30, co najmniej 1), over = ukończone, lost = opuszczonych więcej niż spare.
    */
-  function challenge(days, start, today, len = 30) {
-    const spare = len < 7 ? 0 : Math.max(1, Math.floor(len / 30));
-    const end = addDays(start, len - 1), nr = Math.round((toU(today) - toU(start)) / 864e5) + 1; let done = 0; const miss = [];
-    for (let i = 0; i < len; i++) { const d = addDays(start, i); if (days[d]) done++; else if (d < today) miss.push(d); }
-    const lost = miss.length > spare, over = !lost && done >= len - spare && (!!days[end] || today > end);
-    return { start, end, len, spare, nr: Math.min(nr, len), wait: nr < 1 ? 1 - nr : 0, on: nr >= 1 && today <= end, done, miss, lost, over };
+  function challenge(days, from, today, len = 30, dow = 127) {
+    const req = d => !!(dow >> weekday(d) & 1), l = [], miss = []; for (let i = 0, d = from; i < len; i++, d = addDays(d, 1)) if (req(d)) l.push(d);
+    const tot = l.length, start = l[0], end = l[tot - 1], done = l.filter(d => days[d]).length, nr = l.filter(d => d <= today).length; for (const d of l) if (d < today && !days[d]) miss.push(d);
+    const spare = tot < 7 ? 0 : Math.max(1, Math.floor(tot / 30)), lost = miss.length > spare, on = today >= start && today <= end;
+    return { start, end, len, tot, spare, nr, wait: today < start ? Math.round((toU(start) - toU(today)) / 864e5) : 0, on, free: on && !req(today), req, done, miss, lost, over: !lost && done >= tot - spare && (!!days[end] || today > end) };
   }
 
   /** Przypomnienie dla ćwiczącego; ten sam tekst liczy serwer (supabase/functions/pompki-push). Wariant zależy od dnia. */
@@ -245,5 +246,5 @@
     return { rows, bad };
   }
 
-  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, planDays, weekGoal, monthGoal, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
+  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, dni, byDay, sumRange, keepEvents, planDays, weekGoal, monthGoal, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, dowTxt, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

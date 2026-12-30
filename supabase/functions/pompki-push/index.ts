@@ -6,14 +6,18 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const out = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+type Msg = { to: string; msg: Record<string, unknown> };
+/** Wysyła wszystkie wiadomości naraz: adresy telefonów czyta z bazy jednym zapytaniem. Zwraca, ile telefonów dostało każdą z nich. */
 // deno-lint-ignore no-explicit-any
-async function push(sb: any, to: string[], msg: Record<string, unknown>) {
-  const { data: subs } = await sb.from("pompki_push").select("endpoint, sub").in("user_id", to);
-  let sent = 0;
-  await Promise.all((subs ?? []).map(async (s: { endpoint: string; sub: webpush.PushSubscription }) => {
-    try { await webpush.sendNotification(s.sub, JSON.stringify(msg), { TTL: 3 * 3600, urgency: "high" }); sent++; }
-    catch (err) { if ([404, 410].includes((err as { statusCode?: number }).statusCode ?? 0)) await sb.from("pompki_push").delete().eq("endpoint", s.endpoint); }
-  }));
+async function push(sb: any, list: Msg[]): Promise<number[]> {
+  if (!list.length) return [];
+  const { data } = await sb.from("pompki_push").select("endpoint, user_id, sub").in("user_id", [...new Set(list.map((m) => m.to))]);
+  const subs = (data ?? []) as { endpoint: string; user_id: string; sub: webpush.PushSubscription }[], dead = new Set<string>();
+  const sent = await Promise.all(list.map(async ({ to, msg }) => (await Promise.all(subs.filter((s) => s.user_id === to).map(async (s) => {
+    try { await webpush.sendNotification(s.sub, JSON.stringify(msg), { TTL: 3 * 3600, urgency: "high" }); return 1; }
+    catch (err) { if ([404, 410].includes((err as { statusCode?: number }).statusCode ?? 0)) dead.add(s.endpoint); return 0; }
+  }))).reduce((a: number, b: number) => a + b, 0)));
+  if (dead.size) await sb.from("pompki_push").delete().in("endpoint", [...dead]);
   return sent;
 }
 const plural = (n: number, a: string, b: string, c: string) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? b : c;
@@ -42,21 +46,19 @@ Deno.serve(async (req) => {
   if (req1.remind) {
     const { data: due, error } = await sb.rpc("pompki_claim_reminders");
     if (error) return out({ error: error.message }, 500);
-    let n = 0;
-    for (const d of due ?? []) {
-      const m = remind(d), sent = await push(sb, [d.user_id], { ...m, data: { go: "dzis", tag: "pompki-remind" } });
-      n += sent;
-      if (sent) await sb.from("pompki_notes").insert({ user_id: d.user_id, kind: "remind", ...m, go: "dzis", pushed_at: new Date().toISOString() });
-    }
-    return out({ sent: n });
+    const list = (due ?? []).map((d: Parameters<typeof remind>[0] & { user_id: string }) => ({ to: d.user_id, m: remind(d) }));
+    const sent = await push(sb, list.map(({ to, m }: { to: string; m: Record<string, string> }) => ({ to, msg: { ...m, data: { go: "dzis", tag: "pompki-remind" } } })));
+    const rows = list.filter((_: unknown, i: number) => sent[i]).map(({ to, m }: { to: string; m: Record<string, string> }) => ({ user_id: to, kind: "remind", ...m, go: "dzis", pushed_at: new Date().toISOString() }));
+    if (rows.length) await sb.from("pompki_notes").insert(rows);
+    return out({ sent: rows.length });
   }
   if (req1.notes) { // wszystko z centrum powiadomień: treść z bazy, każda wiadomość raz
     const { data: notes, error } = await sb.rpc("pompki_claim_notes");
     if (error) return out({ error: error.message }, 500);
-    const all = await Promise.all((notes ?? []).map((n: Note) => push(sb, [n.user_id], { title: n.title, body: n.body, data: {
+    const sent = await push(sb, (notes ?? []).map((n: Note) => ({ to: n.user_id, msg: { title: n.title, body: n.body, data: {
       noteId: n.id, eventId: n.event_id, go: n.go, react: !!n.event_id && n.kind !== "react",
-      tag: n.kind === "react" ? "pompki-r-" + n.event_id : n.go === "rekordy" ? "pompki-ach" : "pompki-" + n.id } })));
-    return out({ sent: all.reduce((a: number, b: number) => a + b, 0) });
+      tag: n.kind === "react" ? "pompki-r-" + n.event_id : n.go === "rekordy" ? "pompki-ach" : "pompki-" + n.id } } })));
+    return out({ sent: sent.reduce((a, b) => a + b, 0) });
   }
-  return out({ sent: 0 }); // starsze wersje aplikacji wołały stąd wysyłkę same; robi to teraz baza
+  return out({ sent: 0 });
 });
