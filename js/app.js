@@ -202,25 +202,35 @@ function yearSheet(y) {
 
 /* --- centrum powiadomień jak w badmintonie: dzwonek z licznikiem, różowe wiadomości, okrągłe reakcje, po wysłaniu zostaje wybrana --- */
 function badge() {
-  const n = (S.notes || []).filter(x => !x.read).length; document.querySelectorAll('.bdg').forEach(b => { b.hidden = !n; b.textContent = n > 99 ? '99+' : n; });
+  const n = (S.notes || []).filter(x => !x.read && !x.arch).length; document.querySelectorAll('.bdg').forEach(b => { b.hidden = !n; b.textContent = n > 99 ? '99+' : n; });
   document.querySelectorAll('.top .bell').forEach(b => b.setAttribute('aria-label', n ? `Powiadomienia, nowe: ${n}` : 'Powiadomienia'));
   try { n ? navigator.setAppBadge?.(n)?.catch?.(() => {}) : navigator.clearAppBadge?.()?.catch?.(() => {}); } catch (_) {}
 }
 function mark(ids, del) {
-  if (!ids.length) return; const m = S.meta.mark = S.meta.mark || { read: [], del: [] };
+  if (!ids.length) return; const m = S.meta.mark = { read: [], del: [], on: [], off: [], ...S.meta.mark };
   if (del) { S.notes = S.notes.filter(n => !ids.includes(n.id)); m.del.push(...ids); } else { S.notes.forEach(n => { if (ids.includes(n.id)) n.read = true; }); m.read.push(...ids); }
   save(); badge(); Cloud.push();
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4), d = C.ymd(new Date(t)); return m < 1 ? 'teraz' : m < 60 ? m + ' min temu' : d === today() ? 'dzisiaj o ' + hour(t) : d === C.addDays(today(), -1) ? 'wczoraj o ' + hour(t) : C.fmtDay(d) + ' o ' + hour(t); };
 const REL = { heart: 'serduszko', strong: 'siłę', yum: 'mniam', clap: 'brawa' };
+const BOX = '<svg viewBox="0 0 24 24"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>', BACK = '<svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>';
 function noteItem(n) {
   const m = n.title.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.*)$/u), e = fan() && n.ev ? S.events.find(x => x.id === n.ev) : null;
   const re = e ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
-  return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button></article>`;
+  return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : `<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button><button class="nx nk" data-a="ntkeep" data-id="${n.id}" aria-label="Schowaj do archiwum">${BOX}</button>`}</article>`;
 }
-const notesHtml = () => { const l = S.notes || [], n = l.filter(x => !x.read).length; return l.length ? `<div class="nbar"><span class="dim">${n ? `${n} ${C.plural(n, 'nowe', 'nowe', 'nowych')}` : 'Wszystkie przeczytane'}</span><span>${n ? '<button class="txt" data-a="ntread">Przeczytaj</button>' : ''}<button class="txt" data-a="ntclear">Wyczyść</button></span></div>${l.map(noteItem).join('')}` : `<p class="dim" style="padding:20px 0 30px;text-align:center">${Cloud.user() ? 'Brak powiadomień' : 'Zaloguj się, żeby dostawać powiadomienia.'}</p>`; };
+const inbox = () => (S.notes || []).filter(n => !n.arch), kept = () => (S.notes || []).filter(n => n.arch);
+/** Archiwum: ten sam wiersz ze znacznikiem; „Wyczyść” go nie rusza, a na nowym telefonie wraca razem z resztą. */
+function keep(id, on) {
+  const n = S.notes.find(x => x.id === id); if (!n) return; n.arch = on; n.read = true;
+  const m = S.meta.mark = { read: [], del: [], on: [], off: [], ...S.meta.mark }; m.on = m.on.filter(x => x !== id); m.off = m.off.filter(x => x !== id); m[on ? 'on' : 'off'].push(id);
+  save(); badge(); paintNotes(); Cloud.push();
+}
+const archHtml = () => { const l = kept(); return l.length ? l.map(noteItem).join('') : `<p class="dim" style="padding:12px 0 26px">Tu trafią powiadomienia, które chcesz zachować. W dzwonku dotknij ikony pudełka przy wybranym.</p>`; };
+function archive() { open('Archiwum powiadomień', `<div id="nl">${archHtml()}</div>`, 'arch'); }
+const notesHtml = () => { const l = inbox(), n = l.filter(x => !x.read).length; return l.length ? `<div class="nbar"><span class="dim">${n ? `${n} ${C.plural(n, 'nowe', 'nowe', 'nowych')}` : 'Wszystkie przeczytane'}</span><span>${n ? '<button class="txt" data-a="ntread">Przeczytaj</button>' : ''}<button class="txt" data-a="ntclear">Wyczyść</button></span></div>${l.map(noteItem).join('')}` : `<p class="dim" style="padding:20px 0 30px;text-align:center">${Cloud.user() ? 'Brak powiadomień' : 'Zaloguj się, żeby dostawać powiadomienia.'}</p>`; };
 function notes() { open('Powiadomienia', `<div id="nl">${notesHtml()}</div>`, 'notes'); Cloud.poke(); }
-function paintNotes() { const x = $('#nl'), y = sheet.scrollTop; if (x) { x.innerHTML = notesHtml(); sheet.scrollTop = y; } }
+function paintNotes() { const x = $('#nl'), y = sheet.scrollTop; if (x) { x.innerHTML = sheet.dataset.k === 'arch' ? archHtml() : notesHtml(); sheet.scrollTop = y; } }
 /* --- pierwsze wejście z linku od ćwiczącego, jak zaproszenie w badmintonie: najpierw o co chodzi, potem instalacja, logowanie, powiadomienia i nagroda ---
    Postęp trzymamy osobno od danych: na Androidzie zainstalowana aplikacja dzieli tę pamięć z Chrome i zaczyna tam, gdzie skończył Chrome. */
 const IK = 'pompki-intro', UA = navigator.userAgent, ANDROID = /Android/i.test(UA), INAPP = /FBAN|FBAV|FB_IAB|Instagram|Messenger|; wv\)|Line\//i.test(UA), alone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -361,8 +371,8 @@ function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.
 let nsw = null; // przesunięcie w bok usuwa, jak w badmintonie
 sheet.addEventListener('pointerdown', e => { const a = e.target.closest('.nt'); nsw = a && e.pointerType !== 'mouse' ? { a, x: e.clientX, y: e.clientY, d: 0 } : null; });
 sheet.addEventListener('pointermove', e => { if (!nsw) return; const d = e.clientX - nsw.x; if (Math.abs(e.clientY - nsw.y) > 30 && Math.abs(d) < 30) { nsw.a.style.transform = ''; nsw = null; return; } if (Math.abs(d) > 12) { nsw.d = d; nsw.a.style.transform = `translateX(${d}px)`; nsw.a.style.opacity = 1 - Math.min(.7, Math.abs(d) / 260); } });
-for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => { if (!nsw) return; const { a, d } = nsw; nsw = null; a.style.transform = a.style.opacity = ''; if (Math.abs(d) > 110) { mark([a.dataset.id], true); paintNotes(); } else if (Math.abs(d) > 12) a.dataset.sw = Date.now(); });
-sheet.addEventListener('close', () => { if (sheet.dataset.k === 'notes') { mark((S.notes || []).filter(n => !n.read).map(n => n.id)); render(); } sheet.dataset.k = ''; if (S.meta.profDirty) Cloud.sync(); });
+for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => { if (!nsw) return; const { a, d } = nsw; nsw = null; a.style.transform = a.style.opacity = ''; if (Math.abs(d) > 110 && sheet.dataset.k === 'notes') { mark([a.dataset.id], true); paintNotes(); } else if (Math.abs(d) > 12) a.dataset.sw = Date.now(); });
+sheet.addEventListener('close', () => { if (sheet.dataset.k === 'notes') { mark(inbox().filter(n => !n.read).map(n => n.id)); render(); } sheet.dataset.k = ''; if (S.meta.profDirty) Cloud.sync(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
 const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
 const reps = () => parseInt($('#reps').value, 10) || 0;
@@ -391,6 +401,7 @@ function settings() {
   ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div><div class="row"><span>Pierwsze wejście<small>Zobacz, co pokaże się po otwarciu linku</small></span><button class="txt" data-a="itry">Podgląd</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
   ${fan() && u ? `<section><h2>Twoje powiadomienia</h2>${pushRow()}${testBtn()}</section>` : ''}
   ${fan() || (Cloud.enabled && !u) ? `<section><h2>Konto</h2>${account}</section>` : grp('acc', 'Konto', u ? esc(u.email) : 'Tylko ten telefon', account)}
+  ${u ? `<button class="lnk" data-a="arch"><span>Archiwum powiadomień<small>${kept().length ? C.num(kept().length) + ' ' + C.plural(kept().length, 'zachowane', 'zachowane', 'zachowanych') : 'Pusto'}</small></span>${RIGHT}</button>` : ''}
   ${fan() ? '' : grp('data', 'Dane', 'Wklejanie z arkusza i kopia', `<div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}</div>`)}
   ${grp('sound', 'Dźwięki i wibracje', stSound(), `<label class="row"><b>Wszystkie dźwięki</b><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label><div class="subs ${c.sound ? '' : 'dimmed'}" data-m="sound">${SND.map(([k, l, x]) => `<label class="row"><span>${l}<small>${x}</small></span><input type="checkbox" class="sw" data-snd="${k}" ${sOn(k) ? 'checked' : ''}></label>`).join('')}</div>${navigator.vibrate && !PC() ? `<label class="row"><span>Wibracje</span><input type="checkbox" class="sw" id="vib" ${c.vib !== false ? 'checked' : ''}></label>` : ''}<p class="dim" style="font-size:13.5px;padding-top:8px">Stęknięcia: „Effort Sounds (Male)”, VoiceBosch, CC BY-SA 4.0</p>`)}
   ${installEv && !DESK ? '<button class="btn go wide" data-a="install" style="margin-top:16px">Zainstaluj na telefonie</button>' : ''}</div>`);
@@ -471,7 +482,8 @@ const ACT = {
   itry: () => { sheet.close(); introTry = true; introKey = ''; intro = { at: 'about', by: S.cfg.name }; paintIntro(); },
   notes, chal: chalSheet, year: () => yearSheet(+today().slice(0, 4) - 1), yearach: () => { aPer = 'year'; aKey.year = today().slice(0, 4); nav('rekordy'); document.querySelector('#ach')?.scrollIntoView(); },
   ntopen: d => { const a = sheet.querySelector(`.nt[data-id="${d.id}"]`); if (a?.dataset.sw && Date.now() - a.dataset.sw < 400) return; const n = S.notes.find(x => x.id === d.id); if (!n) return; mark([n.id]); if (n.go === 'notif') return paintNotes(); sheet.dataset.k = ''; sheet.close(); nav(n.go); },
-  ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => { mark(S.notes.filter(n => !n.read).map(n => n.id)); paintNotes(); }, ntclear: () => { mark(S.notes.map(n => n.id), true); paintNotes(); },
+  ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => { mark(inbox().filter(n => !n.read).map(n => n.id)); paintNotes(); }, ntclear: () => { mark(inbox().map(n => n.id), true); paintNotes(); },
+  ntkeep: d => { keep(d.id, true); toast('W archiwum. Znajdziesz je w Ustawieniach', 'Cofnij', () => keep(d.id, false), 'keep', 5000); }, ntback: d => { keep(d.id, false); toast('Wróciło do powiadomień', '', null, 'keep', 2500); }, arch: archive,
   nreact: d => { const e = S.events.find(x => x.id === d.id); if (!e || e.react) return; ACT.react(d); mark([d.n]); paintNotes(); toast(`Wysłano ${REL[d.k]} ${RE[d.k]}`, '', null, 'react', 2500); },
   reward: async () => { const t = $('#rew').value.trim(); if (!t) { $('#err').textContent = 'Wpisz, co ma być w prezencie.'; return $('#rew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#err').textContent = /opened/.test(m) ? 'Nagroda jest już otwarta.' : 'Nie udało się zapisać. Spróbuj z internetem.'; else { sheet.close(); render(); toast(`Schowane! ${S.cfg.name} widzi tylko zamknięty prezent.`); } },
   opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
@@ -535,7 +547,7 @@ paintIntro();
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
-  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); loveIn(); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && sheet.dataset.k === 'notes') paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
+  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); loveIn(); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && /^(notes|arch)$/.test(sheet.dataset.k)) paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => paintIntro());
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 3e5); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {

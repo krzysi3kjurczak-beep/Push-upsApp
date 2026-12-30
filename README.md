@@ -21,3 +21,5 @@ Zakładki przełącza `nav()` przez `history.replaceState`: nie dokładać wpis�
 Stęknięcia przy pompkach (`rep0`–`rep4` w `js/sound-data.js`): „Effort Sounds (Male) – Audio Pack”, VoiceBosch (SoundBiter), https://opengameart.org/content/effort-sounds-male-audio-pack, licencja [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Przycięte, wyrównana głośność, zapisane jako MP3; te pliki są na tej samej licencji.
 
 Pobieranie: jedna funkcja `pompki_pull` (`supabase/pull.sql`) oddaje tylko zmiany od ostatniego razu. Zapis serii nic nie pobiera (`Cloud.push`), licznik na żywo nie łączy się z bazą aż do „Zapisz”, a zapasowe pytanie idzie co 5 minut przy otwartej aplikacji. Cel roku: `Core.yearGoal` i jego kopia `pompki_year_goal`.
+
+Archiwum powiadomień: `supabase/archive.sql`, znacznik `arch` w `pompki_notes`.

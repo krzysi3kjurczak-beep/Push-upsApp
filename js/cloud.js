@@ -75,11 +75,13 @@
       }
     }
     // co przeczytane i usunięte na tym urządzeniu
-    const q = st.meta.mark || { read: [], del: [] }; st.meta.mark = { read: [], del: [] };
+    const q = { read: [], del: [], on: [], off: [], ...st.meta.mark }; st.meta.mark = { read: [], del: [], on: [], off: [] };
     try {
       if (q.read.length) { must(await sb.rpc('pompki_mark', { p_ids: q.read, p_read: true, p_del: false })); q.read = []; }
+      if (q.on.length) { must(await sb.rpc('pompki_arch', { p_ids: q.on, p_on: true })); q.on = []; }
+      if (q.off.length) { must(await sb.rpc('pompki_arch', { p_ids: q.off, p_on: false })); q.off = []; }
       if (q.del.length) must(await sb.rpc('pompki_mark', { p_ids: q.del, p_read: true, p_del: true }));
-    } catch (e) { st.meta.mark.read.push(...q.read); st.meta.mark.del.push(...q.del); throw e; }
+    } catch (e) { for (const k in q) st.meta.mark[k].unshift(...q[k]); throw e; }
 
     if (want || !st.meta.pull) {
       want = false; const r = must(await sb.rpc('pompki_pull', { p_since: st.meta.pull || null, p_owner: wasFan ? st.meta.owner : null })), first = !st.meta.pull;
@@ -109,8 +111,8 @@
     for (const x of r.e || []) { const l = st.events.find(e => e.id === x.id); if (l) { if (!l.reactDirty) l.react = x.re || null; } else st.events.push({ id: x.id, kind: x.kind, title: x.title, body: x.body, day: x.day, at: Date.parse(x.at), react: x.re || null }); }
     st.events.sort((a, b) => b.at - a.at); st.events = window.Core.keepEvents(st.events);
     const m = st.meta.mark, notes = new Map((st.notes || []).map(n => [n.id, n]));
-    for (const x of r.n || []) if (x.x || m.del.includes(x.id)) notes.delete(x.id); else notes.set(x.id, { id: x.id, kind: x.kind, title: x.title, body: x.body || '', go: x.go, ev: x.ev || null, at: Date.parse(x.at), read: !!x.rd || m.read.includes(x.id) });
-    st.notes = [...notes.values()].sort((a, b) => b.at - a.at).slice(0, 60);
+    for (const x of r.n || []) if (x.x || m.del.includes(x.id)) notes.delete(x.id); else notes.set(x.id, { id: x.id, kind: x.kind, title: x.title, body: x.body || '', go: x.go, ev: x.ev || null, at: Date.parse(x.at), read: !!x.rd || m.read.includes(x.id), arch: m.on.includes(x.id) || !!x.a && !m.off.includes(x.id) });
+    let c = 0; st.notes = [...notes.values()].sort((a, b) => b.at - a.at).filter(n => n.arch || ++c <= 60);
     if (r.g) st.gift = r.g; if (!fan && r.f != null) st.meta.fans = r.f;
   }
 

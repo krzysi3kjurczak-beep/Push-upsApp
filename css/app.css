@@ -119,3 +119,6 @@ details{border-bottom:1px solid var(--up)}summary{display:flex;justify-content:s
 .nrs{padding-left:12px;padding-right:10px}.nrs small{flex:none;width:52px;margin:0;font-size:13.5px}.nr{flex:0 1 44px;min-width:0;height:auto;aspect-ratio:1;padding:0}.nr.on{width:44px}
 .yb{margin:4px 0 18px}.yb .row{border:0}.yb u{display:block;height:8px;border-radius:4px;background:var(--up);text-decoration:none}.yb i{display:block;height:100%;border-radius:4px;background:var(--mango)}.yb p{font-size:14.5px;margin-top:8px}
 .st{display:flex;border-radius:12px;overflow:hidden;background:var(--card)}.st.up{background:var(--up)}.sets .st button{background:none;border-radius:0}.sets .st .sr{width:46px;padding:0;font-size:20px;background:rgba(245,140,192,.2)}.sets .sr:active{background:var(--pink)}
+.nk{top:44px}.nx svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nk svg,[data-a=ntback] svg{width:20px}.nt{min-height:84px}
+.lnk{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:62px;text-align:left;font-weight:600;border-bottom:1px solid var(--up)}.lnk small{display:block;color:var(--dim);font-weight:500;font-size:14.5px}.lnk svg{width:20px;color:var(--dim)}
+.lnk{padding:0}#sheet[data-k=arch] .nt.read .nm{opacity:1}
