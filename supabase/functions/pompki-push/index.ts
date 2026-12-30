@@ -58,9 +58,12 @@ Deno.serve(async (req) => {
       const { data: e } = await sb.from("pompki_events").update({ pushed_at: new Date().toISOString() })
         .eq("id", eventId).eq("owner_id", me).is("pushed_at", null).gt("created_at", new Date(Date.now() - 3 * 3600e3).toISOString()).select().maybeSingle();
       if (!e) return out({ sent: 0 });
+      // osiągnięcie: powiadomienie dostaje też właściciel
+      const own = e.kind === "ach" ? await push(sb, [me], { title: e.title.replace(/^🏅 .*? zdobywa: /u, "🏅 Zdobywasz: "), body: e.body, data: { go: "rekordy", tag: "pompki-ach" } }) : 0;
       const { data: f } = await sb.from("pompki_followers").select("follower_id").eq("owner_id", me);
       to = (f ?? []).map((x) => x.follower_id);
       msg = { title: e.title, body: e.body, data: { eventId: e.id, react: true, tag: "pompki-" + e.id } };
+      if (!to.length) return out({ sent: own });
     } else if (reactionTo) {
       const { data: r } = await sb.from("pompki_reactions").select("kind, pompki_events(owner_id, title)").eq("event_id", reactionTo).eq("user_id", me).maybeSingle();
       const ev = r?.pompki_events as unknown as { owner_id: string; title: string } | undefined;

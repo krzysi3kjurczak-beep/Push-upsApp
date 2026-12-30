@@ -39,6 +39,8 @@ function add(reps, day = today(), quiet) {
     clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
   const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); navigator.vibrate?.(20);
+  const got = C.earned(D, day, was, today());
+  if (got.length) { medal(got); if (!quiet) snd('record'); quiet = true; }
   if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
   toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set');
 }
@@ -134,6 +136,11 @@ const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<butto
 const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(e.at)) === today()); return r.length ? `<button class="thx" data-a="sent">${esc(S.cfg.fan)} reaguje: ${r.map(e => RE[e.react]).join(' ')}</button>` : ''; };
 const liveBtn = () => PC() ? '<button class="btn wide off" data-a="live" aria-disabled="true">Licz na żywo</button>' : '<button class="btn go wide" data-a="live">Licz na żywo</button>';
 function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${i + 1}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
+const MEDAL = '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>';
+const achItem = a => `<div class="ach ${a.date ? '' : 'no'}"><svg viewBox="0 0 24 24">${a.date ? MEDAL : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><div class="at"><b>${a.name}</b>${a.date ? '' : `<span>${C.num(a.now)} z ${C.num(a.n)}</span>`}</div><div class="dim">${a.desc}${a.date ? ', ' + C.fmtDay(a.date, true) : ''}</div>${a.date ? '' : `<div class="bar" role="progressbar" aria-label="${a.name}" aria-valuenow="${a.now}" aria-valuemax="${a.n}"><i style="width:${a.now / a.n * 100}%"></i></div>`}</div></div>`;
+function medal(l) {
+  open(l.length > 1 ? 'Nowe osiągnięcia' : 'Nowe osiągnięcie', `<div class="medal"><svg viewBox="0 0 24 24">${MEDAL}</svg>${l.map(a => `<b>${a.name}</b><p>${a.desc}</p>`).join('')}</div><button class="btn go wide" data-a="close" id="ok">Super</button>`); $('#ok').focus();
+}
 const V = {
   dzis() {
     const t = today(), n = D[t] || 0, g = S.cfg.goal, st = C.streak(D, t), sets = S.sets.filter(s => !s.del && s.day === t).sort((a, b) => a.at - b.at), left = g - n;
@@ -169,7 +176,7 @@ const V = {
     <div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(all)}</span>łącznie</div></div>
     <div class="cols"><section><h2>Ranking</h2><div class="seg">${[['day', 'Dni'], ['week', 'Tygodnie'], ['month', 'Miesiące']].map(([k, l]) => `<button data-a="rank" data-k="${k}" aria-pressed="${rank === k}">${l}</button>`).join('')}</div>
     ${r.length ? `<ol>${r.slice(0, 10).map(x => `<li><button data-a="goto" data-k="${rank}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${name(x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Ranking ruszy od pierwszych zapisanych pompek.</p>'}</section>
-    <section><h2>Osiągnięcia</h2>${ach.map(a => `<div class="ach ${a.date ? '' : 'no'}"><svg viewBox="0 0 24 24">${a.date ? '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>' : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><b>${a.name}</b><div class="dim">${a.desc}${a.date ? ', ' + C.fmtDay(a.date, true) : ''}</div>${a.date ? '' : `<div class="bar"><i style="width:${a.now / a.n * 100}%"></i></div>`}</div></div>`).join('')}</section></div>`;
+    <section><h2>Osiągnięcia</h2>${ach.map(achItem).join('')}</section></div>`;
   },
   kibic: () => `<div class="kib"><h1>Wiadomości</h1><p class="lead">Daj znać, że widzisz. ${esc(S.cfg.name)} dostanie Twoją reakcję.</p>${feed()}</div>`,
 };
@@ -210,7 +217,7 @@ function day(d) {
   open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => `<button style="background:var(--up)" data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
 }
 const PUSH = { on: 'Powiadomienia włączone', denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.', error: 'Nie udało się włączyć powiadomień. Spróbuj z internetem.' };
-const ON = [['goal', 'Cel dnia zrobiony'], ['more', 'Każda seria ponad cel'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku'], ['start', 'Pierwsza seria dnia']];
+const ON = [['ach', 'Zdobyte osiągnięcie', 'Powiadomienie dostajesz też Ty'], ['goal', 'Cel dnia zrobiony'], ['more', 'Każda seria ponad cel'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku'], ['start', 'Pierwsza seria dnia']];
 /** Zwijana grupa ustawień: po zwinięciu widać stan, otwarta jest najwyżej jedna. */
 const grp = (id, title, state, html) => `<details ${DESK ? 'open' : 'name="set"'} id="g-${id}"><summary><span>${title}<small id="s-${id}">${state}</small></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div>${html}</div></details>`;
 const stRemind = () => [S.cfg.r1, S.cfg.r2].filter(Boolean).join(' i ') || 'Wyłączone';
@@ -273,7 +280,7 @@ const ACT = {
   rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; location.hash = 'historia'; },
   react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
-  doimport: () => { const p = fresh(); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}`); Cloud.sync(); },
+  doimport: () => { const p = fresh(), n0 = C.achievements(D).filter(a => a.date).length; p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.achievements(D).filter(a => a.date).length - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   pushon: async () => { try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
@@ -291,7 +298,7 @@ $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.chan
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (DESK) render(); });
 
 /* --- komputer --- */
-const DV = DeskViews({ C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);

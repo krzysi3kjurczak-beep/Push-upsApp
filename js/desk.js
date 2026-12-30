@@ -36,7 +36,7 @@ window.DeskViews = k => {
       const col = (kind, title) => { const r = C.ranking(D, kind); return `<section><h2>${title}</h2>${r.length ? `<ol>${r.slice(0, 7).map(x => `<li><button data-a="goto" data-k="${kind}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${nm[kind](x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Czeka na pierwsze pompki.</p>'}</section>`; };
       return `<div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div><div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(C.sumRange(D, '0', '9'))}</span>łącznie</div></div>
       <div class="d-rank">${col('day', 'Najlepsze dni')}${col('week', 'Najlepsze tygodnie')}${col('month', 'Najlepsze miesiące')}</div>
-      <section><h2>Osiągnięcia</h2><div class="d-ach">${ach.map(a => `<div class="ach ${a.date ? '' : 'no'}"><svg viewBox="0 0 24 24">${a.date ? '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>' : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><b>${a.name}</b><div class="dim">${a.date ? C.fmtDay(a.date, true) : a.desc}</div>${a.date ? '' : `<div class="bar"><i style="width:${a.now / a.n * 100}%"></i></div>`}</div></div>`).join('')}</div></section>`;
+      <section><h2>Osiągnięcia</h2><div class="d-ach">${ach.map(k.achItem).join('')}</div></section>`;
     },
     kibic: () => k.V.kibic(),
   };

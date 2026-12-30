@@ -64,21 +64,31 @@
     ['week', 300, 'Mocny tydzień', '300 pompek w tygodniu'], ['month', 1000, 'Tysiąc w miesiącu', '1000 pompek w miesiącu'],
     ['total', 500, 'Pierwsze pięćset', '500 pompek łącznie'], ['total', 1000, 'Tysiąc', '1000 pompek łącznie'], ['total', 2500, 'Dwa i pół tysiąca', '2500 pompek łącznie'], ['total', 5000, 'Pięć tysięcy', '5000 pompek łącznie'], ['total', 10000, 'Dziesięć tysięcy', '10 000 pompek łącznie'],
   ];
-  function achievements(days) {
+  const YEAR = [5000, 10000, 15000, 20000]; // od 2027: na każdy rok od nowa
+  function achievements(days, today = ymd()) {
+    const ACHS = [...ACH]; for (let y = 2027; y <= +today.slice(0, 4); y++) for (const n of YEAR) ACHS.push(['y' + y, n, `${num(n)} w ${y}`, `${num(n)} pompek w ${y} roku`]);
     const got = {}, best = { day: 0, streak: 0, week: 0, month: 0, total: 0 };
-    let total = 0, st = 0, prev = null; const w = {}, m = {};
+    let total = 0, st = 0, prev = null; const w = {}, m = {}, sumY = {};
     for (const d of Object.keys(days).sort()) {
       const v = days[d]; total += v;
       st = prev && addDays(prev, 1) === d ? st + 1 : 1; prev = d;
       const wk = weekStart(d), mo = d.slice(0, 7); w[wk] = (w[wk] || 0) + v; m[mo] = (m[mo] || 0) + v;
-      const now = { day: v, streak: st, week: w[wk], month: m[mo], total };
-      for (const k in now) best[k] = Math.max(best[k], now[k]);
-      ACH.forEach(([k, n], i) => { if (!got[i] && now[k] >= n) got[i] = d; });
+      const now = { day: v, streak: st, week: w[wk], month: m[mo], total, ['y' + d.slice(0, 4)]: sumY[d.slice(0, 4)] = (sumY[d.slice(0, 4)] || 0) + v };
+      for (const k in now) best[k] = Math.max(best[k] || 0, now[k]);
+      ACHS.forEach(([k, n], i) => { if (!got[i] && now[k] >= n) got[i] = d; });
     }
-    return ACH.map(([kind, n, name, desc], i) => ({ kind, n, name, desc, date: got[i] || null, now: best[kind] }));
+    return ACHS.map(([kind, n, name, desc], i) => ({ kind, n, name, desc, date: got[i] || null, now: best[kind] || 0 }))
+      .filter(a => a.date || !/^y/.test(a.kind) || a.kind === 'y' + today.slice(0, 4)); // z minionych lat zostają tylko zdobyte
+  }
+  /** Osiągnięcia zdobyte tym jednym dopisaniem: są po, nie było ich przed. */
+  function earned(days, day, before, today) {
+    const b = { ...days }; if (before > 0) b[day] = before; else delete b[day];
+    const had = new Set(achievements(b, today).filter(a => a.date).map(a => a.name));
+    return achievements(days, today).filter(a => a.date && !had.has(a.name));
   }
 
   const TXT = {
+    ach: [(n, a, s, t, l) => `🏅 ${n} zdobywa: ${l}`],
     record: [(n, a) => `🏆 ${n}: nowy rekord, ${pompki(a)}!`, (n, a) => `🏆 Tego jeszcze nie było: ${pompki(a)} jednego dnia!`, (n, a) => `🏆 ${n} przebił sam siebie: ${a}!`],
     streak: [(n, a, s) => `🔥 ${n} ćwiczy już ${dni(s)} z rzędu!`, (n, a, s) => `🔥 ${dni(s)} pod rząd! ${n} nie odpuszcza`],
     goal: [(n, a) => `💪 Dzisiaj ${n} zrobił już ${a}!`, (n, a) => `💪 Cel na dziś odhaczony: ${pompki(a)}`, (n, a) => `💪 ${n} dowiózł. ${pompki(a)} na liczniku`, (n, a) => `💪 Jest! ${n} ma dzisiejsze ${a}`],
@@ -86,7 +96,7 @@
     more: [(n, a) => `🚀 ${n} robi jeszcze! Już ${a}`, (n, a) => `🚀 Celu mu było mało: ${pompki(a)} i liczy dalej`, (n, a) => `🚀 ${n} się rozkręcił. Teraz ${a}`, (n, a) => `🚀 Kto go zatrzyma? ${pompki(a)} dzisiaj`],
     start: [(n, a) => `🙌 ${n} zaczął dzisiejsze pompki: ${a}`, (n, a) => `🙌 Pierwsze ${a} za nim. ${n} ćwiczy!`, (n, a) => `🙌 ${n} już na podłodze, ma ${a}`],
   };
-  const KINDS = ['record', 'streak', 'goal', 'total', 'more', 'start'];
+  const KINDS = ['ach', 'record', 'streak', 'goal', 'total', 'more', 'start'];
 
   /**
    * Jedna wiadomość po dopisaniu pompek (z before na after). Kilka okazji naraz łączy w jedną: najważniejsza w tytule, reszta w treści.
@@ -105,13 +115,19 @@
     if (mile > 0 && tot - (after - before) < mile) hit.total = `Pękło ${num(mile)} pompek w ${y} roku.`;
     if (before >= goal) hit.more = `Dołożył ${after - before}, to już ${after - goal} ponad cel.`;
     if (before === 0 && after < goal) hit.start = `Do celu zostało ${goal - after}.`;
+    const got = on.ach === false ? [] : earned(days, day, before, day);
+    if (got.length) {
+      hit.ach = got.map(g => g.desc).join('. ') + '.';
+      if (got.some(g => g.kind === 'streak')) delete hit.streak; // to samo innymi słowami
+      if (got.some(g => /^(total|y)/.test(g.kind))) delete hit.total;
+    }
     const list = KINDS.filter(k => hit[k] && on[k] !== false);
     if (!list.length) return null;
     const k = list[0], t = TXT[k][Math.floor(rnd() * TXT[k].length)];
     const rest = list.slice(1).map(x => hit[x]);
     if (k !== 'total' && k !== 'streak') rest.unshift(hit[k]);
     if (k === 'total' || k === 'streak') rest.push(`Dzisiaj: ${pompki(after)}.`);
-    return { kind: k, title: t(name, after, st, mile), body: rest.join(' '), day, total: after };
+    return { kind: k, title: t(name, after, st, mile, got.map(g => g.name).join(', ')).slice(0, 140), body: rest.join(' ').slice(0, 400), day, total: after };
   }
 
   /** Przypomnienie dla ćwiczącego; ten sam tekst liczy serwer (supabase/functions/pompki-push). Wariant zależy od dnia. */
@@ -144,5 +160,5 @@
     return { rows, bad };
   }
 
-  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, achievements, message, remind, parseImport };
+  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, achievements, earned, message, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

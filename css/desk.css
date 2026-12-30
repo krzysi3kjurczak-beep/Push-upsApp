@@ -26,7 +26,7 @@
 .d-hist .sum .n{font-size:48px}.d-hist .sum{align-items:center;gap:16px;margin-top:16px}
 .desk h2 .r{float:right;color:var(--mango)}.d-day .sets{margin:12px 0}.d-day .entry{margin-top:12px}.d-day .entry input,.d-day .entry .btn{height:52px}
 .desk .facts{grid-template-columns:1.9fr 1fr 1.25fr 1.1fr 1fr;align-items:end;margin:0}.desk .facts .main{grid-column:auto}.desk .facts .main .n{font-size:60px}
-.d-rank{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}.d-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 32px}
+.d-rank{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}.d-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 32px}
 .desk .kib{columns:2;column-gap:24px}.desk .kib h1,.desk .kib .lead{column-span:all}.desk .msg{break-inside:avoid}
 .desk #sheet{margin:auto;border-radius:22px;max-width:460px;padding:24px;max-height:calc(92dvh/var(--z,1))}.desk #sheet.wide{max-width:900px}
 .desk .cfgs{columns:2;column-gap:32px}.desk .cfgs>*{break-inside:avoid}.desk .cfgs summary{pointer-events:none;min-height:54px}.desk .cfgs summary svg{display:none}
