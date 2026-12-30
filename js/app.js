@@ -410,11 +410,13 @@ sheet.addEventListener('toggle', e => {
   else if (!d.open) d.querySelectorAll('.hw[open]').forEach(x => { x.open = false; });
 }, true);
 sheet.addEventListener('close', () => { if (sheet.dataset.k === 'notes') { mark(inbox().filter(n => !n.read).map(n => n.id)); render(); } sheet.dataset.k = ''; if (S.meta.profDirty) Cloud.sync(); });
-sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
-const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
+sheet.addEventListener('click', e => { if (e.target !== sheet) return; const b = sheet.getBoundingClientRect(); if (e.clientY < b.top || sheet.dataset.k === 'num' && e.clientY > b.bottom) sheet.close(); });
+sheet.addEventListener('keydown', e => { if (e.target.id === 'reps' && e.key === 'Enter') { e.preventDefault(); sheet.querySelector('[data-a=save], [data-a=update]')?.click(); } });
+sheet.addEventListener('input', e => { if (e.target.id === 'reps') e.target.value = e.target.value.replace(/\D/g, ''); });
+const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="done" autocomplete="off" placeholder="0" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
 const reps = () => parseInt($('#reps').value, 10) || 0;
-function other(day) { open(day === today() ? 'Ile pompek?' : C.fmtDay(day, true), `${pm(25)}<button class="btn go wide" data-a="save" data-d="${day}">Zapisz</button>`); $('#reps').select(); }
-function edit(id) { const s = S.sets.find(x => x.id === id); open('Popraw serię', `<p class="dim">${C.fmtDay(s.day, true)}${s.at ? ', ' + hour(s.at) : ''}</p>${pm(s.reps)}<div class="stack"><button class="btn go" data-a="update" data-id="${id}">Zapisz</button><button class="btn bad" data-a="del" data-id="${id}">Usuń serię</button></div>`); }
+function other(day) { open(day === today() ? 'Ile pompek?' : C.fmtDay(day, true), `${pm('')}<button class="btn go wide" data-a="save" data-d="${day}">Zapisz</button>`, 'num'); $('#reps').focus(); }
+function edit(id) { const s = S.sets.find(x => x.id === id); open('Popraw serię', `<p class="dim">${C.fmtDay(s.day, true)}${s.at ? ', ' + hour(s.at) : ''}</p>${pm(s.reps)}<div class="stack"><button class="btn go" data-a="update" data-id="${id}">Zapisz</button><button class="btn bad" data-a="del" data-id="${id}">Usuń serię</button></div>`, 'num'); }
 function day(d) {
   if (DESK) { sel = d; if (tab === 'historia') { at = d; return render(); } at = d; nav('historia'); return; }
   if (d > today()) return; const l = S.sets.filter(s => !s.del && s.day === d).sort((a, b) => a.at - b.at);
@@ -508,7 +510,7 @@ function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at)
 const ACT = {
   tab: d => { nav(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
   save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: d => { const n = reps(); if (n < 1) return $('#reps').focus(); change(d.id, n); sheet.close(); }, del: d => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); },
-  pm: d => { $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
+  pm: d => { if (!reps() && d.n < 0) return; $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
   per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = sel = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; sel = Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() || (d.d === today().slice(0, 7) ? today() : at); render(); },
   aper: d => { const y = scrollY; aPer = d.k; render(); scrollTo(0, y); },
   astep: d => { const y = scrollY, k = d.k, n = k === 'month' ? C.addMonths(aKey[k], +d.n) : String(+aKey[k] + +d.n), max = k === 'month' ? today().slice(0, 7) : today().slice(0, 4); if (n <= max) aKey[k] = n; render(); scrollTo(0, y); },
