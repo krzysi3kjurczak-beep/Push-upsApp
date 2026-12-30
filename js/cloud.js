@@ -6,7 +6,7 @@
     if (window.supabase) return ok();
     const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.append(s);
   });
-  const COL = 'name, goal, invite_code, remind_start, remind_goal';
+  const COL = 'name, goal, invite_code, remind_start, remind_goal, ch_start';
   const must = r => { if (r.error) throw r.error; return r.data; };
 
   /** hooks: { state(), save(), status(text), role(), changed() } */
@@ -58,7 +58,7 @@
     let prof = must(await sb.from('pompki_profile').select(COL).eq('user_id', owner).maybeSingle());
     if (!fan) {
       if (!prof || st.meta.profDirty) {
-        st.meta.profDirty = false; const p = { user_id: user.id, name: st.cfg.name, goal: st.cfg.goal, remind_start: st.cfg.r1, remind_goal: st.cfg.r2 };
+        st.meta.profDirty = false; const p = { user_id: user.id, name: st.cfg.name, goal: st.cfg.goal, remind_start: st.cfg.r1, remind_goal: st.cfg.r2, ...(st.cfg.ch === undefined ? {} : { ch_start: st.cfg.ch }) };
         prof = must(await sb.from('pompki_profile').upsert(p).select(COL).single().then(r => { if (r.error) st.meta.profDirty = true; return r; }));
       }
       const dirty = st.sets.filter(s => s.dirty).map(s => ({ s, u: s.upd }));
@@ -72,15 +72,13 @@
         const r = await sb.from('pompki_events').insert({ id: e.id, owner_id: user.id, kind: e.kind, title: e.title, body: e.body, day: e.day, created_at: new Date(e.at).toISOString() });
         if (r.error && r.error.code !== '23505') throw r.error; // 23505 = już dotarło poprzednim razem
         e.dirty = false; out = true; hooks.save();
-        sb.functions.invoke('pompki-push', { body: { eventId: e.id } }).catch(() => {});
       }
     } else {
       for (const e of st.events.filter(e => e.reactDirty)) {
         must(await sb.from('pompki_reactions').upsert({ event_id: e.id, user_id: user.id, kind: e.react })); e.reactDirty = false; out = true; hooks.save();
-        sb.functions.invoke('pompki-push', { body: { reactionTo: e.id } }).catch(() => {});
       }
     }
-    if (prof) { if (!st.meta.profDirty) { st.cfg.name = prof.name; st.cfg.goal = prof.goal; if (!fan) { st.cfg.r1 = prof.remind_start?.slice(0, 5) || null; st.cfg.r2 = prof.remind_goal?.slice(0, 5) || null; } } st.meta.code = prof.invite_code; }
+    if (prof) { if (!st.meta.profDirty) { st.cfg.name = prof.name; st.cfg.goal = prof.goal; if (!fan) { st.cfg.r1 = prof.remind_start?.slice(0, 5) || null; st.cfg.r2 = prof.remind_goal?.slice(0, 5) || null; } } if (!st.meta.profDirty) st.cfg.ch = prof.ch_start || null; st.meta.code = prof.invite_code; }
 
     // zakładka 10 s wstecz, bo zapisy z dwóch telefonów mogą dojść nie po kolei
     const from = st.meta.cursor ? new Date(Date.parse(st.meta.cursor) - 1e4).toISOString() : '1970-01-01';
@@ -103,6 +101,16 @@
       if (l) { if (!l.reactDirty) l.react = re; } else st.events.push({ id: r.id, kind: r.kind, title: r.title, body: r.body, day: r.day, at: Date.parse(r.created_at), react: re });
     }
     st.events.sort((a, b) => b.at - a.at); st.events.length = Math.min(st.events.length, 100);
+    // centrum powiadomień: najpierw to, co przeczytane i usunięte na tym urządzeniu, potem lista z serwera
+    const q = st.meta.mark || { read: [], del: [] }; st.meta.mark = { read: [], del: [] };
+    try {
+      if (q.read.length) { must(await sb.rpc('pompki_mark', { p_ids: q.read, p_read: true, p_del: false })); out = true; }
+      if (q.del.length) { must(await sb.rpc('pompki_mark', { p_ids: q.del, p_read: true, p_del: true })); out = true; }
+    } catch (e) { st.meta.mark.read.push(...q.read); st.meta.mark.del.push(...q.del); throw e; }
+    const nn = must(await sb.from('pompki_notes').select('id, kind, title, body, go, event_id, created_at, read_at').eq('user_id', user.id).eq('deleted', false).order('created_at', { ascending: false }).limit(60)), m = st.meta.mark;
+    st.notes = nn.filter(n => !m.del.includes(n.id)).map(n => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, go: n.go, ev: n.event_id, at: Date.parse(n.created_at), read: !!n.read_at || m.read.includes(n.id) }));
+    if (fan) st.gift = must(await sb.from('pompki_reward').select('text, opened_at').eq('owner_id', owner).maybeSingle());
+    else if (st.cfg.ch) st.gift = must(await sb.rpc('pompki_gift', { p_open: false }))?.[0] || null;
     if (!fan) st.meta.fans = must(await sb.from('pompki_followers').select('follower_id').eq('owner_id', user.id)).length;
     hooks.save(); hooks.changed(); room(); if (out) tell('sync');
   }
@@ -133,7 +141,10 @@
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     if (sub) { await sb.rpc('pompki_drop_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
   }
+  const setReward = async t => { const { error } = await sb.rpc('pompki_set_reward', { p_text: t }); if (!error) { await sync(); tell('sync'); } return error?.message || ''; };
+  const openGift = async () => { const { data, error } = await sb.rpc('pompki_gift', { p_open: true }); if (!error) tell('sync'); return error ? null : data?.[0]; };
   window.Cloud = {
+    setReward, openGift,
     init, sync, pushHeal, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
     google: () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
     email: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },

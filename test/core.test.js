@@ -10,7 +10,7 @@ A.equal(C.streak(d, '2026-12-30'), 4); A.equal(C.streak(d, '2026-12-31'), 0);
 const msg = (after, before, extra = {}) => C.message({ days: { ...d, '2026-12-30': after }, day: '2026-12-30', before, after, goal: 60, name: 'Krzysztof', rnd: r, ...extra });
 A.equal(msg(10, 0, { on: { ach: false } }).kind, 'streak'); A.equal(msg(60, 0, { on: { ach: false } }).kind, 'record'); A.equal(msg(10, 0, { on: { streak: false, ach: false } }).kind, 'start');
 A.equal(msg(60, 0).kind, 'ach'); A.ok(/cel/i.test(msg(60, 0).body)); A.equal(msg(60, 50, { on: { ach: false } }).kind, 'goal'); A.equal(msg(80, 60).kind, 'more');
-A.equal(msg(30, 21), null); A.equal(msg(20, 30), null);
+A.equal(msg(30, 21).kind, 'set'); A.equal(msg(30, 21, { on: { set: false } }), null); A.equal(msg(20, 30), null);
 A.equal(C.message({ days: { '2026-01-01': 490, '2026-01-05': 20 }, day: '2026-01-05', before: 0, after: 20, goal: 60, name: 'K', rnd: r }).kind, 'total');
 const p = C.parseImport('data\tilość pompek\n5 sty 2026\t40\n07.01.2026;60\n2026-01-08,20\n22 stycznia 2026 10\n3 maja 2026\t15\n31.02.2026 5\n');
 A.deepEqual(p.rows.map(x => x.day + ':' + x.reps), ['2026-01-05:40', '2026-01-07:60', '2026-01-08:20', '2026-01-22:10', '2026-05-03:15']); A.equal(p.bad.length, 1);
@@ -24,4 +24,10 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.deepEqual(C.earned(feb, '2026-02-23', 0).map(x => x.label), ['Rekord dnia, srebro', 'Klub setki, brąz']); A.deepEqual(C.earned(feb, '2026-02-23', 110), []);
   const two = { ...feb, '2026-05-01': 1, '2026-05-02': 1, '2026-05-03': 1 }; A.deepEqual(C.tally(two, 'month', '2026').mstr, [0, 1, 1, 0, 0]); A.equal(C.earned(two, '2026-05-03', 0)[0].times, 1);
   const m = C.message({ days: feb, day: '2026-02-23', before: 0, after: 115, goal: 60, name: 'Krzysztof', rnd: r }); console.log(m.title, '|', m.body);
+}
+{ // wyzwanie 30 dni
+  const mk = (n, skip = []) => Object.fromEntries(Array.from({ length: n }, (_, i) => C.addDays('2027-01-01', i)).filter((_, i) => !skip.includes(i)).map(d => [d, 10])), ch = (d, t) => C.challenge(d, '2027-01-01', t);
+  A.deepEqual([ch({}, '2026-12-30').wait, ch({}, '2026-12-30').on], [2, false]); A.equal(ch(mk(5), '2027-01-05').done, 5); A.equal(ch(mk(5), '2027-01-06').miss.length, 0);
+  A.equal(ch(mk(9, [3]), '2027-01-09').lost, false); A.equal(ch(mk(9, [3, 5]), '2027-01-09').lost, true); A.equal(ch(mk(30, [7]), '2027-01-30').over, true); A.equal(ch(mk(29), '2027-01-30').over, false); A.equal(ch(mk(29), '2027-01-31').over, true); A.equal(ch(mk(30), '2027-01-30').end, '2027-01-30');
+  const m = (n, sk) => C.message({ days: mk(n, sk), day: C.addDays('2027-01-01', n - 1), before: 0, after: 10, goal: 60, name: 'K', ch: '2027-01-01', rnd: r }); A.equal(m(10).kind, 'chal'); A.ok(m(9).kind !== 'chal'); A.ok(/ukończone/.test(m(30).title)); console.log(m(20).title, '|', m(20).body);
 }

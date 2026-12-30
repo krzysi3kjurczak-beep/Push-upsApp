@@ -55,7 +55,7 @@ function change(id, reps, day) {
 /** Wiadomość do kibica: liczona z tego, co zostało po ewentualnym cofnięciu. */
 function flush() {
   clearTimeout(flushT); const p = S.pend; if (!p) return; S.pend = null;
-  const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on });
+  const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on, ch: S.cfg.ch });
   if (m) {
     S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events.length = Math.min(S.events.length, 100);
     if (DEMO) note(m); else if (Cloud.user() && S.meta.fans) toast(`${S.cfg.fan} dostanie wiadomość`, '', null, 'sent');
@@ -123,7 +123,7 @@ const ring = () => {
   return base + (n ? `<circle cx="12" cy="12" r="8.5" stroke-width="3" pathLength="100" stroke-dasharray="${Math.max(3, p * 100).toFixed(1)} 100" transform="rotate(-90 12 12)"/>` : '<path d="M12 8.800v6.400M8.800 12h6.400"/>');
 };
 const I = { historia: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', rekordy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 20h8"/>', kibic: '<path d="M12 20S4 15 4 9.500A4 4 0 0 1 12 7a4 4 0 0 1 8 2.500C20 15 12 20 12 20z"/>' };
-const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy'], ['kibic', 'Wiadomości']]; // ostatnia tylko u kibica
+const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy']];
 const LEFT = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', RIGHT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const hour = t => { const d = new Date(t); return `${d.getHours()}:${C.pad(d.getMinutes())}`; };
 const bars = (list, goal, cls) => { const mx = Math.max(goal, 1, ...list.map(x => x.v)); const line = /wk/.test(cls) ? `<em style="bottom:calc(24px + ${(goal / mx * 72).toFixed(1)}%)"><u>cel ${goal}</u></em>` : ''; return `<div class="${cls}">${line}${list.map(x => `<button data-a="${x.a}" data-d="${x.d}" class="${x.v >= goal && x.v ? 'hit' : ''} ${x.now ? 'now' : ''}" aria-label="${esc(x.t)}: ${C.pompki(x.v)}">${x.v ? `<span class="n">${x.v}</span>` : ''}<i style="height:${(x.v / mx * 72).toFixed(1)}%"></i>${x.l}</button>`).join('')}</div>`; };
@@ -151,8 +151,110 @@ const lastRow = () => {
   return s ? `<p class="last">Ostatni zapis: ${s.reps}${s.at ? ' o ' + hour(s.at) : ''}<button data-a="edit" data-id="${s.id}">Popraw lub usuń</button></p>` : '';
 };
 const streakTxt = (st, n) => !st ? 'Zacznij nową serię dni' : n && st === 1 ? 'Pierwszy dzień serii' : C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij');
+const GIFT = '<svg class="gift" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7.500 5.700 7.500 4.500S9 3 10 3.500 12 7 12 7zm0 0c3 0 4.500-1.300 4.500-2.500S15 3 14 3.500 12 7 12 7z"/></svg>';
+/** Dni wyzwania w zwykłym kalendarzu: kreska na dole pełna = zrobiony, przerywana = przed nami, szara = dzień ratunkowy. */
+const chCls = (c, d) => !c || d < c.start || d > c.end ? '' : 'ch ' + (D[d] ? 'cok' : c.miss.includes(d) ? 'cmiss' : '');
+const row = (cls, icon, title, text, act, btn) => `<button class="gl ${cls}" data-a="${act}">${icon}<span><b>${title}</b>${text}</span>${btn ? `<em>${btn}</em>` : ''}</button>`;
+/** Finał roku i wyzwanie: jedna linijka na każde, szczegóły po dotknięciu. */
+function goals() {
+  const t = today(), y = t.slice(0, 4), out = [], c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t) : null, g = S.gift, has = fan() ? !!g : g?.has, who = esc(S.cfg.fan);
+  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), next = [2500, 5000, 10000, 20000].find(n => n > sum), left = next - sum;
+  if (t.slice(5) >= '12-27' && sum && left <= 300) { const d = 32 - +t.slice(8); out.push(row('fin', '<span class="big2 n">' + left + '</span>', `Finał ${y}`, `Tyle brakuje do ${C.num(next)}. ${d > 1 ? `Zostały ${d} dni, po ${Math.ceil(left / d)} dziennie.` : 'Dziś ostatni dzień!'}`, 'yearach')); }
+  if (t.slice(5) <= '01-10' && Object.keys(D).some(d => d.startsWith(y - 1))) out.push(row('fin', '<span class="big2 n">' + (y - 1) + '</span>', fan() ? `Rok ${y - 1}: ${esc(S.cfg.name)}` : `Twój rok ${y - 1}`, 'Zobacz podsumowanie.', 'year'));
+  if (c && !(g?.opened || g?.opened_at) || c && t <= C.addDays(c.end, 7)) {
+    const gift = has ? (fan() ? 'Nagroda schowana.' : `${who} schowała nagrodę.`) : fan() ? 'Wymyśl nagrodę!' : 'Prezent czeka na pomysł Julii.'.replace('Julii', who === 'Julia' ? 'Julii' : 'kibica');
+    const [ti, tx] = c.over ? ['Wyzwanie ukończone!', fan() ? gift : g?.opened ? 'Nagroda otwarta.' : has ? 'Dotknij i otwórz nagrodę.' : gift] : c.lost ? ['Wyzwanie przerwane', `Po ${c.done} ${c.done === 1 ? 'dniu' : 'dniach'}. ${fan() ? 'Może zacząć od nowa.' : 'Możesz zacząć od nowa.'}`]
+      : c.wait ? ['Wyzwanie: 30 dni z pompkami', `Start za ${C.dni(c.wait)}. ${gift}`] : [`Wyzwanie: ${c.done} z 30 dni`, gift];
+    out.push(row(fan() && !has && !c.lost ? 'ask' : c.over && has && !g?.opened && !fan() ? 'ask' : '', GIFT, ti, tx + (c.on && !c.lost ? `<u><i style="width:${c.done / 30 * 100}%"></i></u>` : ''), 'chal', fan() && !has && !c.lost ? 'Wpisz' : ''));
+  }
+  return out.length ? `<div class="gls">${out.join('')}</div>` : '';
+}
+/** Szczegóły wyzwania; kibic wpisuje tu nagrodę, ćwiczący widzi zamknięty prezent aż do końca. */
+function chalSheet() {
+  const t = today(); if (!S.cfg.ch) return; const c = C.challenge(D, S.cfg.ch, t), g = S.gift, has = fan() ? !!g : g?.has, open2 = g?.opened || g?.opened_at, who = esc(S.cfg.fan), me = esc(S.cfg.name);
+  const facts = `<div class="row"><span>Czas</span><b>${C.fmtDay(c.start)} – ${C.fmtDay(c.end)}</b></div><div class="row"><span>Zrobione dni</span><b>${c.done} z 30</b></div><div class="row"><span>Dzień ratunkowy<small>Jeden opuszczony dzień nie przerywa wyzwania</small></span><b>${c.miss.length ? 'zużyty ' + C.fmtDay(c.miss[0]) : 'w zapasie'}</b></div>`;
+  if (fan()) return open('Nagroda za 30 dni', `<div class="medal gf">${GIFT}<p>${open2 ? `${me} ma to za sobą i otworzył nagrodę!` : `${me} robi pompki codziennie przez 30 dni. Zobaczy tylko zamknięty prezent, a co jest w środku, dopiero na końcu.`}</p></div>
+    <label class="f">${open2 ? 'Twoja nagroda' : 'Twoja nagroda'}<textarea id="rew" maxlength="300" placeholder="Np. kolacja w ulubionej restauracji" ${open2 ? 'readonly' : ''}>${esc(g?.text || '')}</textarea></label><p class="bad" id="err"></p>
+    ${open2 ? '' : `<button class="btn go wide" data-a="reward">${has ? 'Zmień nagrodę' : 'Schowaj do prezentu'}</button>`}<section>${facts}</section>`);
+  open('Wyzwanie: 30 dni', `<div class="medal gf ${open2 ? 'op' : ''}">${GIFT}${g?.reward ? `<b>${esc(g.reward)}</b><p>Nagroda od: ${who}. Zasłużona!</p>` : `<p>${has ? c.over ? 'Udało się! Prezent możesz już otworzyć.' : `${who} schowała tu nagrodę. Otworzy się po 30 dniach.` : `${who} może tu schować nagrodę. Dostanie o tym powiadomienie.`}</p>`}</div>
+    ${c.over && has && !open2 ? '<button class="btn go wide" data-a="opengift">Otwórz nagrodę</button>' : ''}<p class="dim" style="margin:4px 0 8px">Codziennie choć jedna seria. Liczy się regularność, nie wynik. Dni wyzwania mają kreskę w kalendarzu.</p>${facts}
+    <div class="stack">${c.lost ? '<button class="btn go" data-a="restart">Zacznij od nowa dzisiaj</button>' : ''}<button class="btn" data-a="chcal">Pokaż w kalendarzu</button></div>`);
+}
+/** Rok w liczbach, liczony z tych samych danych co reszta. */
+function yearSheet(y) {
+  y = String(y > 2000 ? y : today().slice(5) <= '02-01' ? today().slice(0, 4) - 1 : today().slice(0, 4)); const d = Object.fromEntries(Object.entries(D).filter(([k]) => k.startsWith(y))), n = Object.keys(d).length, sum = C.sumRange(d, '0', '9'), b = k => C.ranking(d, k)[0], ls = C.longestStreak(d);
+  if (!n) return; const mt = C.tally(D, 'month', y), yb = C.badges(D, 'year', y), cnt = [0, 0, 0, 0, 0]; Object.values(mt).forEach(x => x.forEach((v, i) => { cnt[i] += v; })); yb.forEach(x => { if (x.tier) cnt[x.tier]++; });
+  open(fan() ? `Rok ${y}: ${esc(S.cfg.name)}` : `Twój rok ${y}`, `<div class="yr1"><span class="n">${C.num(sum)}</span>${C.plural(sum, 'pompka', 'pompki', 'pompek')} w ${n} ${n === 1 ? 'dniu' : 'dniach'}</div>
+    <div class="row"><span>Najlepszy dzień<small>${C.fmtDay(b('day').key)}</small></span><b class="n">${b('day').sum}</b></div><div class="row"><span>Najlepszy tydzień<small>${C.fmtWeek(b('week').key)}</small></span><b class="n">${b('week').sum}</b></div><div class="row"><span>Najlepszy miesiąc<small>${C.fmtMonth(b('month').key)}</small></span><b class="n">${C.num(b('month').sum)}</b></div>
+    <div class="row"><span>Najdłuższa seria</span><b>${C.dni(ls.n)}</b></div><div class="row"><span>Średnio w dniu z pompkami</span><b class="n">${Math.round(sum / n)}</b></div><div class="row"><span>Medale</span><div class="cnt" style="margin:0">${[4, 3, 2, 1].filter(i => cnt[i]).map(i => disc(i, cnt[i])).join('') || 'jeszcze żadnego'}</div></div>`);
+}
+
+/* --- centrum powiadomień jak w badmintonie: dzwonek z licznikiem, różowe wiadomości, okrągłe reakcje, po wysłaniu zostaje wybrana --- */
+function badge() {
+  const n = (S.notes || []).filter(x => !x.read).length; document.querySelectorAll('.bdg').forEach(b => { b.hidden = !n; b.textContent = n > 99 ? '99+' : n; });
+  document.querySelectorAll('.top .bell').forEach(b => b.setAttribute('aria-label', n ? `Powiadomienia, nowe: ${n}` : 'Powiadomienia'));
+  try { n ? navigator.setAppBadge?.(n)?.catch?.(() => {}) : navigator.clearAppBadge?.()?.catch?.(() => {}); } catch (_) {}
+}
+function mark(ids, del) {
+  if (!ids.length) return; const m = S.meta.mark = S.meta.mark || { read: [], del: [] };
+  if (del) { S.notes = S.notes.filter(n => !ids.includes(n.id)); m.del.push(...ids); } else { S.notes.forEach(n => { if (ids.includes(n.id)) n.read = true; }); m.read.push(...ids); }
+  save(); badge(); Cloud.sync();
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 6e4), d = C.ymd(new Date(t)); return m < 1 ? 'teraz' : m < 60 ? m + ' min temu' : d === today() ? 'dzisiaj o ' + hour(t) : d === C.addDays(today(), -1) ? 'wczoraj o ' + hour(t) : C.fmtDay(d) + ' o ' + hour(t); };
+const REL = { heart: 'serduszko', strong: 'siłę', yum: 'mniam', clap: 'brawa' };
+function noteItem(n) {
+  const m = n.title.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.*)$/u), e = fan() && n.ev ? S.events.find(x => x.id === n.ev) : null;
+  const re = e ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
+  return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button></article>`;
+}
+const notesHtml = () => { const l = S.notes || [], n = l.filter(x => !x.read).length; return l.length ? `<div class="nbar"><span class="dim">${n ? `${n} ${C.plural(n, 'nowe', 'nowe', 'nowych')}` : 'Wszystkie przeczytane'}</span><span>${n ? '<button class="txt" data-a="ntread">Przeczytaj</button>' : ''}<button class="txt" data-a="ntclear">Wyczyść</button></span></div>${l.map(noteItem).join('')}` : `<p class="dim" style="padding:20px 0 30px;text-align:center">${Cloud.user() ? 'Brak powiadomień' : 'Zaloguj się, żeby dostawać powiadomienia.'}</p>`; };
+function notes() { open('Powiadomienia', `<div id="nl">${notesHtml()}</div>`, 'notes'); Cloud.sync(); }
+function paintNotes() { const x = $('#nl'), y = sheet.scrollTop; if (x) { x.innerHTML = notesHtml(); sheet.scrollTop = y; } }
+/* --- pierwsze wejście z linku od ćwiczącego, jak zaproszenie w badmintonie: najpierw o co chodzi, potem instalacja, logowanie, powiadomienia i nagroda ---
+   Postęp trzymamy osobno od danych: na Androidzie zainstalowana aplikacja dzieli tę pamięć z Chrome i zaczyna tam, gdzie skończył Chrome. */
+const IK = 'pompki-intro', UA = navigator.userAgent, ANDROID = /Android/i.test(UA), INAPP = /FBAN|FBAV|FB_IAB|Instagram|Messenger|; wv\)|Line\//i.test(UA), alone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let intro = null, introKey = '', introTry = false, introSaw = ''; try { intro = JSON.parse(localStorage.getItem(IK)); } catch (_) {}
+const introSet = x => { intro = x && { ...intro, ...x }; if (!introTry) try { localStorage.setItem(IK, JSON.stringify(intro || { end: 1 })); } catch (_) {} paintIntro(); };
+const STEPS = [['about', 'Poznaj'], ['install', 'Instalacja'], ['login', 'Logowanie'], ['push', 'Wiadomości'], ['gift', 'Nagroda']];
+function introStep() {
+  if (introTry) return intro.at; const w = Cloud.user();
+  return INAPP ? 'inapp' : !intro.seen ? 'about' : !alone() && ANDROID && !intro.noinst ? 'install' : !w ? 'login' : !fan() ? 'wait' : pushState !== 'on' && !intro.nopush ? 'push' : S.cfg.ch && !S.gift && !intro.nogift ? 'gift' : 'end';
+}
+const intent = pkg => { const u = new URL(Cloud.link(intro.code || '') + (intro.by ? '&od=' + encodeURIComponent(intro.by) : '')); return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;${pkg ? 'package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u.href) + ';' : 'action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;'}end`; };
+const pts = l => `<ul class="ipts">${l.map(([e, t, x]) => `<li><span>${e}</span><p><b>${t}</b>${x}</p></li>`).join('')}</ul>`;
+function introBody(k) {
+  const by = esc(intro.by || (fan() ? S.cfg.name : '') || 'Krzysztof'), skip = (f, t) => `<button class="txt skip" data-a="iset" data-f="${f}">${t}</button>`, inst = introTry || installEv;
+  return {
+    inapp: () => `<h1>Otwórz w Chrome</h1><p>Tutaj nie da się zainstalować aplikacji ani zalogować.</p><a class="btn go wide" href="${esc(intent(true))}">Otwórz w Chrome</a><p class="dim">Nie działa? Dotknij trzech kropek u góry i wybierz otwieranie w przeglądarce.</p>`,
+    about: () => `<h1>Co tu znajdziesz</h1><p>${by} robi pompki, a Ty dostajesz takie wiadomości:</p>
+      <div class="nt demo"><div class="nm"><span class="ni">💪</span><span><b>${by} dołożył serię, ma już 40</b><span>Do celu zostało 20.</span></span></div><div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([x, e]) => `<button class="nr" data-a="idemo" data-k="${x}" aria-label="${REL[x]}">${e}</button>`).join('')}</div></div><p class="dim" id="idemo">Dotknij ikonki i zobacz, co się stanie.</p>
+      ${pts([['🎁', 'Wymyślasz nagrodę', 'Za 30 dni z pompkami. Do końca zobaczy tylko zamknięty prezent.'], ['📅', 'Widzisz, jak mu idzie', 'Dzisiejszy wynik, kalendarz, rekordy i osiągnięcia.']])}<button class="btn go wide" data-a="iset" data-f="seen">Dalej</button>`,
+    install: () => intro.inst ? `<h1>Zainstalowano!</h1><p>Dokończymy już w aplikacji. Od teraz otwieraj ją z ekranu telefonu.</p><a class="btn go wide" href="${esc(intent())}">Otwórz aplikację</a><p class="dim">Nie otwiera się? Poszukaj ikony <b>Pompki</b> na ekranie telefonu. Czasem pojawia się po kilkunastu sekundach.</p>`
+      : `<h1>Zainstaluj aplikację</h1><div class="iapp"><img src="icons/icon-192.png" alt="" width="64" height="64"><p>Pompki pojawią się na ekranie telefonu jak zwykła aplikacja. Otworzysz je jednym dotknięciem i dostaniesz powiadomienia.</p></div>
+      ${inst ? `<ol class="how"><li>Dotknij <b>Zainstaluj</b> poniżej</li><li>W okienku Chrome potwierdź <b>Zainstaluj</b></li><li>Otwórz <b>Pompki</b> z ekranu telefonu</li></ol><button class="btn go wide" data-a="iinst">Zainstaluj</button>` : `<ol class="how"><li>Dotknij <b>⋮</b> w prawym górnym rogu Chrome</li><li>Wybierz <b>Zainstaluj aplikację</b> lub <b>Dodaj do ekranu głównego</b></li><li>Potwierdź <b>Zainstaluj</b></li><li>Otwórz <b>Pompki</b> z ekranu telefonu</li></ol>`}${skip('noinst', 'Nie da się? Zostań w przeglądarce')}`,
+    login: () => Cloud.ready() || introTry ? `<h1>Zaloguj się</h1><p>Tylko raz. ${by} połączy się z Tobą sam.</p>${introTry ? '<p class="dim">To samo konto co w badmintonie.</p><button class="btn go wide" data-a="iset" data-f="x">Zaloguj przez Google</button>' : login()}` : `<h1>Zaloguj się</h1><p class="dim">Łączę się. Jeśli to trwa, sprawdź internet.</p>`,
+    wait: () => `<h1>Łączę z: ${by}</h1><p class="dim">To potrwa chwilę. Potrzebny jest internet.</p>`,
+    push: () => `<h1>Włącz powiadomienia</h1><p>Dzięki nim telefon da znać, gdy ${by} zrobi serię, cel albo rekord. Zareagujesz prosto z powiadomienia.</p><ol class="how"><li>Dotknij <b>Włącz</b> poniżej</li><li>W okienku telefonu wybierz <b>Zezwól</b></li></ol><p class="bad" id="ierr">${/denied|unsupported|error/.test(pushState) ? PUSH[pushState] : ''}</p><button class="btn go wide" data-a="ipush">Włącz</button>${skip('nopush', 'Później')}`,
+    gift: () => `<h1>Wymyśl nagrodę</h1><p>Od ${C.fmtDay(S.cfg.ch || today())} ${by} robi pompki przez 30 dni. Co dostanie, jeśli mu się uda?</p><div class="gf">${GIFT}</div><textarea id="irew" maxlength="300" placeholder="Np. kolacja w ulubionej restauracji" aria-label="Nagroda"></textarea><p class="bad" id="ierr"></p><button class="btn go wide" data-a="irew">Schowaj do prezentu</button><p class="dim">Zobaczy tylko, że prezent czeka. Możesz go zmienić, dopóki jest zamknięty.</p>${skip('nogift', 'Wymyślę później')}`,
+    end: () => `<h1>Gotowe!</h1><p>Tu wszystko znajdziesz:</p>${pts([['🔔', 'Dzwonek u góry', 'Wszystkie wiadomości. Tam reagujesz i czytasz starsze.'], ['💪', 'Dziś', 'Ile pompek jest na liczniku i jak idzie wyzwanie.'], ['📅', 'Historia', 'Kalendarz dzień po dniu.'], ['🏆', 'Rekordy', 'Najlepsze wyniki i osiągnięcia.'], ['⚙️', 'Ustawienia', 'Suwaki u góry po prawej: dźwięki i powiadomienia.']])}<button class="btn go wide" data-a="iend">${introTry ? 'Zakończ podgląd' : 'Zaczynamy'}</button>`,
+  }[k]();
+}
+function paintIntro() {
+  const b = $('#intro'); if (!intro || intro.end) { if (!b.hidden) { b.hidden = true; b.innerHTML = ''; introKey = ''; $('#app').inert = false; render(); } return; }
+  const k = introStep(), key = [k, !!installEv, intro.inst, Cloud.ready(), pushState, S.cfg.ch].join(); if (key === introKey) return;
+  const n = STEPS.findIndex(x => x[0] === (k === 'wait' ? 'login' : k)); introKey = key; b.hidden = false; $('#app').inert = true; if (k !== introSaw) b.scrollTop = 0; introSaw = k;
+  b.innerHTML = `<div class="ibox"><header><img src="icons/icon.svg" alt="" width="44" height="44"><b>${introTry ? 'Podgląd: to zobaczy ' + esc(S.cfg.fan) : esc(intro.by || 'Krzysztof') + ' zaprasza Cię do kibicowania'}</b>${introTry ? `<button class="ico" data-a="iend" aria-label="Zamknij podgląd">${X}</button>` : ''}</header>
+    <ol class="isteps">${STEPS.map(([, l], i) => `<li class="${k === 'end' || i < n ? 'done' : i === n ? 'now' : ''}"><i>${k === 'end' || i < n ? '✓' : i + 1}</i>${l}</li>`).join('')}</ol><section>${introBody(k)}</section></div>`;
+}
+const introNext = f => { if (introTry) { const o = [...STEPS.map(x => x[0]), 'end']; return introSet({ at: o[o.indexOf(intro.at) + 1] }); } introSet({ [f]: 1 }); };
+/** Kibic połączony starszą drogą albo na nowym telefonie też dostaje te kroki, raz na telefon. */
+function welcome() {
+  if (introTry) return; if (!intro && fan() && Cloud.user()) return introSet({ by: S.cfg.name });
+  if (intro && !intro.end && Cloud.user() && !fan() && !S.join && S.meta.code) return introSet(null); // własny albo nieaktualny link
+  paintIntro();
+}
 const liveBtn = () => PC() ? '<button class="btn wide off" data-a="live" aria-disabled="true">Licz na żywo</button>' : '<button class="btn go wide" data-a="live">Licz na żywo</button>';
-function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${`<i>${i + 1}</i>`}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
+function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal, ch = S.cfg.ch ? C.challenge(D, S.cfg.ch, t) : null; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''} ${chCls(ch, d)}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${`<i>${i + 1}</i>`}${ch && d === ch.end ? GIFT : ''}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
 const MEDAL = '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>';
 const disc = (t, n) => `<i class="t${t}" title="${C.LV[t]}">${n}</i>`;
 /** Jedno osiągnięcie: medal w kolorze poziomu, postęp do następnego i licznik zdobyć (cnt = [0, brązy, srebra, złota, diamenty]). */
@@ -182,7 +284,7 @@ const V = {
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
     <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${streakTxt(st, n)}</span></div>
     ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
-    ${liveBtn()}${hint()}${thanks()}`}</div><div>
+    ${liveBtn()}${hint()}${thanks()}`}${goals()}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}${fan() ? '' : PEN}</button>`).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
   },
@@ -195,9 +297,9 @@ const V = {
     } else { const y = +at.slice(0, 4); a = y + '-01-01'; b = y + '-12-31'; title = String(y); prev = [y - 1 + '-01-01', y - 1 + '-12-31']; body = bars(C.MIES.map((n, i) => { const m = `${y}-${C.pad(i + 1)}`; return { a: 'month', d: m, v: C.sumRange(D, m + '-01', m + '-31'), l: C.MIES_S[i], t: n }; }), 1, 'yr'); }
     const sum = C.sumRange(D, a, b), days = Object.keys(D).filter(d => d >= a && d <= b).length, ps = C.sumRange(D, ...prev), diff = sum - ps, cur = a <= t && b >= t;
     return `<div class="seg">${[['week', 'Tydzień'], ['month', 'Miesiąc'], ['year', 'Rok']].map(([k, l]) => `<button data-a="per" data-k="${k}" aria-pressed="${per === k}">${l}</button>`).join('')}</div>
-    <div class="step"><button class="ico" data-a="step" data-n="-1" aria-label="Wcześniej">${LEFT}</button><h1>${title}</h1><button class="ico" data-a="step" data-n="1" aria-label="Później" ${cur ? 'disabled' : ''}>${RIGHT}</button></div>
+    <div class="step"><button class="ico" data-a="step" data-n="-1" aria-label="Wcześniej">${LEFT}</button><h1>${title}</h1><button class="ico" data-a="step" data-n="1" aria-label="Później" ${(per === 'month' ? at.slice(0, 7) >= maxM() : cur) ? 'disabled' : ''}>${RIGHT}</button></div>
     <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}</span></div>
-    <p class="dim">${ps ? `${diff >= 0 ? 'O ' + C.num(diff) + ' więcej' : 'O ' + C.num(-diff) + ' mniej'} niż ${{ week: 'tydzień', month: 'miesiąc', year: 'rok' }[per]} wcześniej` : '&nbsp;'}</p>${body}
+    <p class="dim">${ps && at <= today() ? `${diff >= 0 ? 'O ' + C.num(diff) + ' więcej' : 'O ' + C.num(-diff) + ' mniej'} niż ${{ week: 'tydzień', month: 'miesiąc', year: 'rok' }[per]} wcześniej` : '&nbsp;'}</p>${body}
     ${cur ? '' : '<div style="text-align:center;margin-top:16px"><button class="txt" data-a="now">Wróć do dzisiaj</button></div>'}`;
   },
   rekordy() {
@@ -209,7 +311,6 @@ const V = {
     ${r.length ? `<ol>${r.slice(0, 10).map(x => `<li><button data-a="goto" data-k="${rank}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${name(x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Ranking ruszy od pierwszych zapisanych pompek.</p>'}</section>
     <section id="ach"><h2>Osiągnięcia</h2><div class="seg">${[['month', 'Miesiąc'], ['year', 'Rok'], ['all', 'Zawsze']].map(([k, l]) => `<button data-a="aper" data-k="${k}" aria-pressed="${aPer === k}">${l}</button>`).join('')}</div>${achPanel(aPer)}</section></div>`;
   },
-  kibic: () => `<div class="kib"><h1>Wiadomości</h1><p class="lead">Daj znać, że widzisz. ${esc(S.cfg.name)} dostanie Twoją reakcję.</p>${feed()}</div>`,
 };
 function feed() {
     const when = e => { const d = C.ymd(new Date(e.at)); return (d === today() ? 'Dzisiaj' : d === C.addDays(today(), -1) ? 'Wczoraj' : C.fmtDay(d)) + ' o ' + hour(e.at); };
@@ -226,11 +327,11 @@ function render() {
     $('#view').innerHTML = shown = bar + html;
     for (const [id, d, v] of keep) { const i = document.getElementById(id); if (i && i.dataset.d === d) { i.value = v; if (f === id) i.focus(); } }
   }
-  $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${k === 'dzis' ? ring() : I[k]}</svg>${l}</button>`).join('') + (DESK ? `${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
-  $('#net').textContent = netTxt;
+  $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${k === 'dzis' ? ring() : I[k]}</svg>${l}</button>`).join('') + (DESK ? `<button data-a="notes" class="bell"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 0 0-12 0c0 6.500-2.500 8.500-2.500 8.500h17S18 15 18 8.500M13.700 20.500a2 2 0 0 1-3.400 0"/></svg>Powiadomienia<i class="bdg" hidden></i></button>${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
+  $('#net').textContent = netTxt; badge();
 }
 function go(k) { if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
-function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else if (h === 'kibic' && !fan()) { go('dzis'); sent(); } else go(V[h] ? h : 'dzis'); }
+function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else { go(V[h] ? h : 'dzis'); const w = { notif: notes, kibic: notes, wyzwanie: chalSheet, rok: yearSheet }[h]; if (w) { history.replaceState(null, '', '#dzis'); w(); } } }
 addEventListener('hashchange', route);
 /* Zakładki nie zostawiają wpisów w historii przeglądarki: wpis „do przodu” dawał w Chrome biały pas przy prawej krawędzi
    (podgląd gestu, zahaczany m.in. przy robieniu zrzutu; to samo co v431 w badmintonie). */
@@ -245,8 +346,12 @@ function back() {
 
 /* --- okna --- */
 const sheet = $('#sheet');
-function open(title, html) { sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
-sheet.addEventListener('close', () => { if (S.meta.profDirty) Cloud.sync(); });
+function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+let nsw = null; // przesunięcie w bok usuwa, jak w badmintonie
+sheet.addEventListener('pointerdown', e => { const a = e.target.closest('.nt'); nsw = a && e.pointerType !== 'mouse' ? { a, x: e.clientX, y: e.clientY, d: 0 } : null; });
+sheet.addEventListener('pointermove', e => { if (!nsw) return; const d = e.clientX - nsw.x; if (Math.abs(e.clientY - nsw.y) > 30 && Math.abs(d) < 30) { nsw.a.style.transform = ''; nsw = null; return; } if (Math.abs(d) > 12) { nsw.d = d; nsw.a.style.transform = `translateX(${d}px)`; nsw.a.style.opacity = 1 - Math.min(.7, Math.abs(d) / 260); } });
+for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => { if (!nsw) return; const { a, d } = nsw; nsw = null; a.style.transform = a.style.opacity = ''; if (Math.abs(d) > 110) { mark([a.dataset.id], true); paintNotes(); } else if (Math.abs(d) > 12) a.dataset.sw = Date.now(); });
+sheet.addEventListener('close', () => { if (sheet.dataset.k === 'notes') { mark((S.notes || []).filter(n => !n.read).map(n => n.id)); render(); } sheet.dataset.k = ''; if (S.meta.profDirty) Cloud.sync(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
 const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
 const reps = () => parseInt($('#reps').value, 10) || 0;
@@ -258,7 +363,7 @@ function day(d) {
   open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => `<button style="background:var(--up)" data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
 }
 const PUSH = { on: 'Powiadomienia włączone', denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.', error: 'Nie udało się włączyć powiadomień. Spróbuj z internetem.' };
-const ON = [['ach', 'Zdobyte osiągnięcie', 'Powiadomienie dostajesz też Ty'], ['goal', 'Cel dnia zrobiony'], ['more', 'Każda seria ponad cel'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku'], ['start', 'Pierwsza seria dnia']];
+const ON = [['set', 'Każda seria', 'Także pierwsza i te ponad cel'], ['goal', 'Cel dnia zrobiony'], ['ach', 'Osiągnięcia i wyzwanie', 'Powiadomienie dostajesz też Ty'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku']];
 /** Zwijana grupa ustawień: po zwinięciu widać stan, otwarta jest najwyżej jedna. */
 const grp = (id, title, state, html) => `<details ${DESK ? 'open' : 'name="set"'} id="g-${id}"><summary><span>${title}<small id="s-${id}">${state}</small></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div>${html}</div></details>`;
 const stRemind = () => { const h = [S.cfg.r1, S.cfg.r2].filter(Boolean).join(' i '); return pushState !== 'on' ? `Wyłączone na tym ${PC() ? 'komputerze' : 'telefonie'}` : fan() ? 'Włączone' : h ? 'Przypomnienia o ' + h : 'Włączone, bez przypomnień'; };
@@ -272,7 +377,7 @@ function settings() {
   const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>` : login();
   open('Ustawienia', `<div class="cfgs">${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
   ${grp('remind', 'Twoje powiadomienia', stRemind(), pushRow() + `<div class="subs ${pushState === 'on' ? '' : 'dimmed'}" data-m="push"><p class="dim" style="margin-top:10px">Przypomnij mi, gdy:</p>` + [['r1', 'nic dziś nie zrobiłem'], ['r2', 'cel jest niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join('') + testBtn() + '</div>')}
-  ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
+  ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div><div class="row"><span>Pierwsze wejście<small>Zobacz, co pokaże się po otwarciu linku</small></span><button class="txt" data-a="itry">Podgląd</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
   ${fan() && u ? `<section><h2>Twoje powiadomienia</h2>${pushRow()}${testBtn()}</section>` : ''}
   ${fan() || (Cloud.enabled && !u) ? `<section><h2>Konto</h2>${account}</section>` : grp('acc', 'Konto', u ? esc(u.email) : 'Tylko ten telefon', account)}
   ${fan() ? '' : grp('data', 'Dane', 'Wklejanie z arkusza i kopia', `<div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}</div>`)}
@@ -334,7 +439,9 @@ L.addEventListener('close', () => { lock?.release().catch(() => {}); lock = null
 
 /* --- wszystkie przyciski --- */
 const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { open('Skopiuj ręcznie', `<textarea readonly>${esc(t)}</textarea>`); } };
-function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= today().slice(0, 7), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
+/** Kalendarz sięga do bieżącego miesiąca albo do końca wyzwania. */
+const maxM = () => { const t = today().slice(0, 7), e = S.cfg.ch ? C.addDays(S.cfg.ch, 29).slice(0, 7) : ''; return e > t ? e : t; };
+function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= maxM(), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
 const ACT = {
   tab: d => { nav(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
   save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: d => { const n = reps(); if (n < 1) return $('#reps').focus(); change(d.id, n); sheet.close(); }, del: d => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); },
@@ -346,6 +453,19 @@ const ACT = {
   react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.medals(D); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.medals(D) - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
+  iset: d => introNext(d.f), idemo: d => { floatUp(d.k); snd('pop'); $('#idemo').textContent = `Tak samo wypłynie u niego na telefonie.`; }, iend: () => { if (introTry) { introTry = false; intro = { end: 1 }; paintIntro(); } else { intro = { end: 1 }; try { localStorage.setItem(IK, '{"end":1}'); } catch (_) {} paintIntro(); } },
+  iinst: async () => { if (introTry) return introNext(); if (!installEv) return paintIntro(); const e = installEv; await e.prompt(); const { outcome } = await e.userChoice; installEv = null; if (outcome === 'accepted') introSet({ inst: 1 }); else paintIntro(); },
+  ipush: async () => { if (introTry) return introNext(); S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } introKey = ''; paintIntro(); },
+  irew: async () => { if (introTry) return introNext(); const t = $('#irew').value.trim(); if (!t) { $('#ierr').textContent = 'Wpisz, co ma być w prezencie.'; return $('#irew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#ierr').textContent = 'Nie udało się zapisać. Spróbuj z internetem.'; else introSet({ nogift: 1 }); },
+  itry: () => { sheet.close(); introTry = true; introKey = ''; intro = { at: 'about', by: S.cfg.name }; paintIntro(); },
+  notes, chal: chalSheet, year: () => yearSheet(+today().slice(0, 4) - 1), yearach: () => { aPer = 'year'; aKey.year = today().slice(0, 4); nav('rekordy'); document.querySelector('#ach')?.scrollIntoView(); },
+  ntopen: d => { const a = sheet.querySelector(`.nt[data-id="${d.id}"]`); if (a?.dataset.sw && Date.now() - a.dataset.sw < 400) return; const n = S.notes.find(x => x.id === d.id); if (!n) return; mark([n.id]); if (n.go === 'notif') return paintNotes(); sheet.dataset.k = ''; sheet.close(); nav(n.go); },
+  ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => { mark(S.notes.filter(n => !n.read).map(n => n.id)); paintNotes(); }, ntclear: () => { mark(S.notes.map(n => n.id), true); paintNotes(); },
+  nreact: d => { const e = S.events.find(x => x.id === d.id); if (!e || e.react) return; ACT.react(d); mark([d.n]); paintNotes(); toast(`Wysłano ${REL[d.k]} ${RE[d.k]}`, '', null, 'react', 2500); },
+  reward: async () => { const t = $('#rew').value.trim(); if (!t) { $('#err').textContent = 'Wpisz, co ma być w prezencie.'; return $('#rew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#err').textContent = /opened/.test(m) ? 'Nagroda jest już otwarta.' : 'Nie udało się zapisać. Spróbuj z internetem.'; else { sheet.close(); render(); toast(`Schowane! ${S.cfg.name} widzi tylko zamknięty prezent.`); } },
+  opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
+  restart: () => { S.cfg.ch = today(); S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast('Wyzwanie rusza od dzisiaj'); },
+  chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   test: async () => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return toast('Najpierw włącz powiadomienia na tym urządzeniu.');
@@ -354,20 +474,21 @@ const ACT = {
   pushon: async () => { S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
   wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
-  swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); nav(fan() ? 'kibic' : 'dzis'); render(); },
+  swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); nav('dzis'); render(); },
   livex: () => { ln = 0; L.close(); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
-  google: () => Cloud.google(), email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else sheet.close(); }, logout: async () => { await Cloud.out(); sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
-  invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
+  google: () => Cloud.google(), email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else if (sheet.open) sheet.close(); }, logout: async () => { await Cloud.out(); sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
+  invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code) + '&od=' + encodeURIComponent(S.cfg.name); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
   install: async () => { sheet.close(); await installEv.prompt(); installEv = null; render(); },
 };
 document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#pad')) setTimeout(snd, 0, 'tap'); }, true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
 let tx = null; $('#view').addEventListener('touchstart', e => { tx = tab === 'historia' && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.changedTouches[0].clientX - tx[0], y = e.changedTouches[0].clientY - tx[1]; tx = null; if (Math.abs(x) > 60 && Math.abs(y) < 45) move(x < 0 ? 1 : -1); });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (DESK) render(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (intro?.inst) introSet({ inst: 0 }); else paintIntro(); if (DESK) render(); });
+addEventListener('appinstalled', () => { installEv = null; if (!intro || intro.end) return; introSet({ inst: 1 }); setTimeout(() => { if (!alone() && ANDROID) location.href = intent(); }, 1200); });
 
 /* --- komputer --- */
-const DV = DeskViews({ achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);
@@ -394,28 +515,28 @@ function heal() {
 /* --- start --- */
 const q = new URLSearchParams(location.search);
 function reactTo(id, k) { const e = S.events.find(x => x.id === id); if (e && k && fan()) ACT.react({ id, k }); return !!e; }
-if (q.get('kibic')) S.join = q.get('kibic'); // link od właściciela czeka na zalogowanie
+if (q.get('kibic') && !(fan() && S.meta.code === q.get('kibic'))) { S.join = q.get('kibic'); intro = { ...(intro?.end ? {} : intro), code: S.join, by: (q.get('od') || '').slice(0, 30) }; try { localStorage.setItem(IK, JSON.stringify(intro)); } catch (_) {} } // link od właściciela czeka na zalogowanie
 let wantReact = q.get('react') ? [q.get('event'), q.get('react')] : null;
 if (q.size && !DEMO && !q.has('code')) history.replaceState(null, '', location.pathname + location.hash);
 save(); flush(); route(); back();
-const askLogin = () => open('Zaloguj się', `<p style="margin-bottom:12px">Masz zaproszenie, żeby kibicować przy pompkach.</p>${login()}`);
+paintIntro();
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
-  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { heal(); catchUp(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
-}).then(() => { if (S.join && Cloud.enabled) setTimeout(() => { if (!Cloud.user()) askLogin(); }, 1500); });
+  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && sheet.dataset.k === 'notes') paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
+}).then(() => paintIntro());
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
   const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); aKey = { month: dayNow.slice(0, 7), year: dayNow.slice(0, 4), all: '' }; if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { if (!healed) pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { if (!healed) pushState = 'on'; paintIntro(); if (!sheet.open && !L.open) render(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data?.type === 'push') { // reakcje wypływają ikonkami, osiągnięcie ma medal i fanfarę: tylko dla nich dymek jest zbędny
       const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sOn('win') && sfxReady() && !document.hidden;
       if (!own) { snd('ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
-    if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'kibic'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+    if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }

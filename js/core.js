@@ -114,15 +114,17 @@
     goal: [(n, a) => `💪 Dzisiaj ${n} zrobił już ${a}!`, (n, a) => `💪 Cel na dziś odhaczony: ${pompki(a)}`, (n, a) => `💪 ${n} dowiózł. ${pompki(a)} na liczniku`, (n, a) => `💪 Jest! ${n} ma dzisiejsze ${a}`],
     total: [(n, a, s, t) => `🎯 ${n} ma już ${num(t)} pompek w tym roku!`],
     more: [(n, a) => `🚀 ${n} robi jeszcze! Już ${a}`, (n, a) => `🚀 Celu mu było mało: ${pompki(a)} i liczy dalej`, (n, a) => `🚀 ${n} się rozkręcił. Teraz ${a}`, (n, a) => `🚀 Kto go zatrzyma? ${pompki(a)} dzisiaj`],
+    chal: [(n, a, s, t, l, c) => c.over ? `🎉 Wyzwanie ukończone: 30 dni!` : `🎁 Wyzwanie: ${c.done} z 30 dni`],
+    set: [(n, a) => `💪 ${n} dołożył serię, ma już ${a}`, (n, a) => `💪 Kolejna seria! ${n} jest na ${a}`, (n, a) => `💪 ${n} pcha dalej: ${a}`],
     start: [(n, a) => `🙌 ${n} zaczął dzisiejsze pompki: ${a}`, (n, a) => `🙌 Pierwsze ${a} za nim. ${n} ćwiczy!`, (n, a) => `🙌 ${n} już na podłodze, ma ${a}`],
   };
-  const KINDS = ['ach', 'record', 'streak', 'goal', 'total', 'more', 'start'];
+  const KINDS = ['chal', 'ach', 'record', 'streak', 'goal', 'total', 'more', 'start', 'set'];
 
   /**
    * Jedna wiadomość po dopisaniu pompek (z before na after). Kilka okazji naraz łączy w jedną: najważniejsza w tytule, reszta w treści.
    * days = sumy dni już PO dopisaniu. Zwraca null, gdy nie ma o czym pisać.
    */
-  function message({ days, day, before, after, goal, name, on = {}, rnd = Math.random }) {
+  function message({ days, day, before, after, goal, name, on = {}, ch = null, rnd = Math.random }) {
     if (after <= before) return null;
     const hit = {}, others = Object.keys(days).filter(d => d !== day);
     const prevBest = others.reduce((m, d) => Math.max(m, days[d]), 0);
@@ -141,13 +143,28 @@
       if (got.some(g => g.stat === 'streak')) delete hit.streak; // to samo innymi słowami
       if (got.some(g => g.stat === 'sum')) delete hit.total;
     }
-    const list = KINDS.filter(k => hit[k] && on[k] !== false);
+    if (before < goal && after < goal && before > 0) hit.set = `Dołożył ${after - before}. Do celu zostało ${goal - after}.`;
+    // wyzwanie: 10., 20. i ostatni dzień, liczone przy pierwszej serii dnia
+    const c = ch && before === 0 ? challenge(days, ch, day) : null;
+    if (c?.on && ([10, 20].includes(c.done) || c.over)) hit.chal = c.over ? 'Nagroda czeka na otwarcie.' : `Zostało ${dni(30 - c.nr)}.`;
+    const each = { start: 'set', more: 'set', chal: 'ach' }, list = KINDS.filter(k => hit[k] && on[each[k] || k] !== false);
     if (!list.length) return null;
     const k = list[0], t = TXT[k][Math.floor(rnd() * TXT[k].length)];
     const rest = list.slice(1).map(x => hit[x]);
     if (k !== 'total' && k !== 'streak') rest.unshift(hit[k]);
     if (k === 'total' || k === 'streak') rest.push(`Dzisiaj: ${pompki(after)}.`);
-    return { kind: k, title: t(name, after, st, mile, got.map(g => g.label).join('; ')).slice(0, 140), body: rest.join(' ').slice(0, 400), day, total: after };
+    return { kind: k, title: t(name, after, st, mile, got.map(g => g.label).join('; '), c).slice(0, 140), body: rest.join(' ').slice(0, 400), day, total: after };
+  }
+
+  /**
+   * Wyzwanie „30 dni”: start i 29 kolejnych dni, jeden dzień ratunkowy. nr = który dzień trwa, done = dni z pompkami, miss = opuszczone,
+   * over = ukończone (pompki 30. dnia albo ten dzień minął), lost = drugi opuszczony dzień.
+   */
+  function challenge(days, start, today, len = 30) {
+    const end = addDays(start, len - 1), nr = Math.round((toU(today) - toU(start)) / 864e5) + 1; let done = 0; const miss = [];
+    for (let i = 0; i < len; i++) { const d = addDays(start, i); if (days[d]) done++; else if (d < today) miss.push(d); }
+    const lost = miss.length > 1, over = !lost && done >= len - 1 && (!!days[end] || today > end);
+    return { start, end, len, nr: Math.min(nr, len), wait: nr < 1 ? 1 - nr : 0, on: nr >= 1 && today <= end, done, miss, lost, over };
   }
 
   /** Przypomnienie dla ćwiczącego; ten sam tekst liczy serwer (supabase/functions/pompki-push). Wariant zależy od dnia. */
@@ -180,5 +197,5 @@
     return { rows, bad };
   }
 
-  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, remind, parseImport };
+  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -13,7 +13,7 @@ window.DeskViews = k => {
       <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
       <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${k.streakTxt(st, n)}</span></div>
       ${fan() ? ev?.day === t ? `<h2>Zareaguj</h2>${k.reBar(ev).replace('"re"', '"re xl"')}` : '' : `<div class="d-add">${entry('now', t, 'Ile pompek')}<div class="quick">${[10, 15, 20, 25].map(x => `<button data-a="add" data-n="${x}">+${x}</button>`).join('')}</div></div>
-      ${k.lastRow() || '<p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>'}${k.liveBtn()}${k.hint()}${k.thanks()}`}</div>
+      ${k.lastRow() || '<p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>'}${k.liveBtn()}${k.hint()}${k.thanks()}`}${k.goals()}</div>
       <div><section><h2>Serie dzisiaj</h2>${chips(t)}</section>
       <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section>
       <section class="d-month"><h2>${C.fmtMonth(t.slice(0, 7))}</h2>${calGrid(t.slice(0, 7), 'mini')}</section></div></div>`;
@@ -23,7 +23,7 @@ window.DeskViews = k => {
       const sum = C.sumRange(D, m + '-01', m + '-31'), prev = C.sumRange(D, pm + '-01', pm + '-31'), days = Object.keys(D).filter(d => d.startsWith(m)).length, ys = C.sumRange(D, y + '-01-01', y + '-12-31'), ws = C.sumRange(D, w, C.addDays(w, 6)), cur = m === t.slice(0, 7), diff = sum - prev;
       const year = C.MIES.map((n, i) => { const x = `${y}-${C.pad(i + 1)}`; return { a: 'month', d: x, v: C.sumRange(D, x + '-01', x + '-31'), l: C.MIES_S[i], t: n, now: x === m }; });
       return `<div class="d-hist"><div>
-      <div class="step"><button class="ico" data-a="step" data-n="-1" aria-label="Poprzedni miesiąc">${k.LEFT}</button><h1>${C.fmtMonth(m)}</h1><button class="ico" data-a="step" data-n="1" aria-label="Następny miesiąc" ${cur ? 'disabled' : ''}>${k.RIGHT}</button>${cur ? '' : '<button class="txt" data-a="now">Dzisiaj</button>'}</div>
+      <div class="step"><button class="ico" data-a="step" data-n="-1" aria-label="Poprzedni miesiąc">${k.LEFT}</button><h1>${C.fmtMonth(m)}</h1><button class="ico" data-a="step" data-n="1" aria-label="Następny miesiąc" ${m >= k.maxM() ? 'disabled' : ''}>${k.RIGHT}</button>${cur ? '' : '<button class="txt" data-a="now">Dzisiaj</button>'}</div>
       ${calGrid(m, 'full', sel)}
       <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}${prev ? `<br><span class="dim">O ${C.num(Math.abs(diff))} ${diff >= 0 ? 'więcej' : 'mniej'} niż miesiąc wcześniej</span>` : ''}</span></div></div>
       <div><section class="d-day"><h2>${C.fmtDay(sel, true)}</h2><p class="dim">${C.DNI[C.weekday(sel)]}, razem ${C.pompki(D[sel] || 0)}</p>${chips(sel)}${fan() || sel > t ? '' : entry('day', sel, 'Dopisz pompki do tego dnia')}</section>
@@ -38,6 +38,5 @@ window.DeskViews = k => {
       <div class="d-rank">${col('day', 'Najlepsze dni')}${col('week', 'Najlepsze tygodnie')}${col('month', 'Najlepsze miesiące')}</div>
       <section><h2>Osiągnięcia</h2><div class="d-rank"><div><h3>Miesięczne</h3>${k.achPanel('month')}</div><div><h3>Roczne</h3>${k.achPanel('year')}</div><div><h3>Na zawsze</h3>${k.achPanel('all')}</div></div></section>`;
     },
-    kibic: () => k.V.kibic(),
   };
 };
