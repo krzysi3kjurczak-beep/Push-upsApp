@@ -23,3 +23,5 @@ Stęknięcia przy pompkach (`rep0`–`rep4` w `js/sound-data.js`): „Effort Sou
 Pobieranie: jedna funkcja `pompki_pull` (`supabase/pull.sql`) oddaje tylko zmiany od ostatniego razu. Zapis serii nic nie pobiera (`Cloud.push`), licznik na żywo nie łączy się z bazą aż do „Zapisz”, a zapasowe pytanie idzie co 5 minut przy otwartej aplikacji. Cel roku: `Core.yearGoal` i jego kopia `pompki_year_goal`.
 
 Archiwum powiadomień: `supabase/archive.sql`, znacznik `arch` w `pompki_notes`.
+
+Dźwięk powiadomienia do pobrania: `sounds/pompki-powiadomienie.mp3` (wdech, wydech i akord C G D E). Wydech: AdrianoAnjos i Nuclearoid (freesound, CC0), instrumenty: VSCO 2 Community Edition (CC0).
