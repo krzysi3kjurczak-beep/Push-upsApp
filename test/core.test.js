@@ -31,15 +31,18 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.equal(ch(mk(9, [3]), '2027-01-09').lost, false); A.equal(ch(mk(9, [3, 5]), '2027-01-09').lost, true); A.equal(ch(mk(30, [7]), '2027-01-30').over, true); A.equal(ch(mk(29), '2027-01-30').over, false); A.equal(ch(mk(29), '2027-01-31').over, true); A.equal(ch(mk(30), '2027-01-30').end, '2027-01-30');
   const m = (n, sk) => C.message({ days: mk(n, sk), day: C.addDays('2027-01-01', n - 1), before: 0, after: 10, goal: 60, name: 'K', ch: '2027-01-01', rnd: r }); A.equal(m(10).kind, 'chal'); A.ok(m(9).kind !== 'chal'); A.ok(/ukończone/.test(m(30).title)); console.log(m(20).title, '|', m(20).body);
 }
-{ // cel roku z tempa
-  const d = { '2026-05-01': 2430, '2027-01-10': 900, '2027-02-10': 700, '2027-03-02': 50 };
-  A.equal(C.yearGoal(d, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal(d, 2027, '2027-01-20'), 2500); A.equal(C.yearGoal(d, 2027, '2027-02-01'), 11000); A.equal(C.yearGoal(d, 2027, '2027-03-05'), 10000);
-  A.equal(C.yearGoal({ '2026-05-01': 3100 }, 2027, '2027-06-01'), 3500); A.equal(C.yearGoal({ '2027-04-01': 600 }, 2027, '2027-05-02'), 5500); // start w kwietniu: 600 + 600 × 8
-}
-{ // cel roku jest osiągalny: w grudniu nie rośnie, podnosi go tylko właściciel
-  const d = {}; for (let m = 1; m <= 11; m++) d[`2027-${C.pad(m)}-10`] = 700; const nov = C.yearGoal(d, 2027, '2027-11-20'); A.equal(nov, 8500); A.equal(C.yearGoal(d, 2027, '2027-12-01'), 8400); A.equal(C.yearGoal({ ...d, '2027-12-20': 5000 }, 2027, '2027-12-31'), 8400);
-  A.equal(C.yearGoal({ ...d, '2027-11-11': 3000 }, 2027, '2027-12-01'), 8500); A.equal(C.yearGoal(d, 2027, '2027-12-30', { y: 2027, g: 8600 }), 8600); A.equal(C.yearGoal(d, 2028, '2028-01-01', { y: 2027, g: 9900 }), 8000);
+{ // cele z dni roboczych
+  A.equal(C.weekGoal({}, '2026-12-30', 60), 300); A.equal(C.monthGoal({}, '2027-01-02', 60), 1260); A.equal(C.yearGoal({}, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal({}, 2027, '2027-01-20'), 15600);
+  const we = { '2026-12-05': 5, '2026-12-06': 5, '2026-12-12': 5, '2026-12-13': 5, '2026-12-19': 5, '2026-12-20': 5, '2026-12-26': 5, '2026-12-27': 5 }; A.equal(C.weekGoal(we, '2026-12-30', 60), 420); // wszystkie weekendy = 7 dni
+  A.equal(C.monthGoal({ '2027-01-04': 100 }, '2027-01-30', 60), 100 + 300); A.equal(C.monthGoal({ '2027-01-04': 3000 }, '2027-01-30', 60), 1260); // maleje do osiągalnego, nie rośnie
+  for (const t of ['2027-02-01', '2027-06-15', '2027-12-31']) A.ok(C.yearGoal({ '2027-01-05': 500 }, 2027, t) <= 500 + 60 * C.planDays({}, t.slice(0, 8) + '01', '2027-12-31'));
+  const d = { '2027-11-30': 9000 }; A.equal(C.yearGoal(d, 2027, '2027-12-05'), C.yearGoal(d, 2027, '2027-11-30')); A.equal(C.yearGoal(d, 2027, '2027-12-30', { y: 2027, g: 99000 }), 99000); // w grudniu nie rośnie, chyba że sam podniesie
   A.equal(C.raiseTo({ '2026-02-01': 2399, '2026-12-30': 101 }, 2026, '2026-12-30', 2500, 60), 2550);
+}
+{ // wyzwanie o innej długości: 5 dni bez ratunkowego, 60 dni z dwoma
+  const mk = (n, skip = []) => Object.fromEntries(Array.from({ length: n }, (_, i) => C.addDays('2027-01-01', i)).filter((_, i) => !skip.includes(i)).map(d => [d, 10]));
+  A.equal(C.challenge(mk(5, [2]), '2027-01-01', '2027-01-05', 5).lost, true); A.equal(C.challenge(mk(5), '2027-01-01', '2027-01-05', 5).over, true); A.equal(C.challenge(mk(60, [2, 9]), '2027-01-01', C.addDays('2027-01-01', 59), 60).over, true);
+  const m = C.message({ days: mk(7), day: '2027-01-07', before: 0, after: 10, goal: 60, name: 'K', ch: '2027-01-01', len: 14, rnd: r }); A.ok(/7 z 14/.test(m.title));
 }
 { // zaczepne teksty: żaden nie wraca, zanim wyjdą wszystkie
   const used = [], seen = []; for (let i = 0; i < 61; i++) seen.push(msg(30, 21, { used, rnd: Math.random }).body.replace(/ ?Dołożył 9\. Do celu zostało 30\./, ''));

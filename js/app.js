@@ -55,7 +55,7 @@ function change(id, reps, day) {
 /** Wiadomość do kibica: liczona z tego, co zostało po ewentualnym cofnięciu. */
 function flush() {
   clearTimeout(flushT); const p = S.pend; if (!p) return; S.pend = null;
-  const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on, ch: S.cfg.ch, used: S.meta.said = S.meta.said || [] });
+  const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on, ch: S.cfg.ch, len: S.cfg.cd, used: S.meta.said = S.meta.said || [] });
   if (m) {
     S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events = C.keepEvents(S.events);
     if (DEMO) note(m); else if (Cloud.user() && S.meta.fans) toast(`${S.cfg.fan} dostanie wiadomość`, '', null, 'sent');
@@ -136,7 +136,7 @@ const ring = () => {
   return base + (n ? `<circle cx="12" cy="12" r="8.5" stroke-width="3" pathLength="100" stroke-dasharray="${Math.max(3, p * 100).toFixed(1)} 100" transform="rotate(-90 12 12)"/>` : '<path d="M12 8.800v6.400M8.800 12h6.400"/>');
 };
 const I = { historia: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', rekordy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 20h8"/>', kibic: '<path d="M12 20S4 15 4 9.500A4 4 0 0 1 12 7a4 4 0 0 1 8 2.500C20 15 12 20 12 20z"/>' };
-const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy']];
+const TABS0 = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy']], TABS = () => fan() ? [['panel', 'Panel'], ...TABS0] : TABS0;
 const LEFT = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', RIGHT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const hour = t => { const d = new Date(t); return `${d.getHours()}:${C.pad(d.getMinutes())}`; };
 const bars = (list, goal, cls) => { const mx = Math.max(goal, 1, ...list.map(x => x.v)); const line = /wk/.test(cls) ? `<em style="bottom:calc(24px + ${(goal / mx * 72).toFixed(1)}%)"><u>cel ${goal}</u></em>` : ''; return `<div class="${cls}">${line}${list.map(x => `<button data-a="${x.a}" data-d="${x.d}" class="${x.v >= goal && x.v ? 'hit' : ''} ${x.now ? 'now' : ''}" aria-label="${esc(x.t)}: ${C.pompki(x.v)}">${x.v ? `<span class="n">${x.v}</span>` : ''}<i style="height:${(x.v / mx * 72).toFixed(1)}%"></i>${x.l}</button>`).join('')}</div>`; };
@@ -181,41 +181,75 @@ const chCls = (c, d) => !c || d < c.start || d > c.end ? '' : 'ch ' + (D[d] ? 'c
 const row = (cls, icon, title, text, act, btn) => `<button class="gl ${cls}" data-a="${act}">${icon}<span><b>${title}</b>${text}</span>${btn ? `<em>${btn}</em>` : ''}</button>`;
 /** Finał roku i wyzwanie: jedna linijka na każde, szczegóły po dotknięciu. */
 function goals() {
-  const t = today(), y = t.slice(0, 4), out = [], c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t) : null, g = S.gift, has = fan() ? !!g : g?.has, who = esc(S.cfg.fan);
-  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), goal = C.yearGoal(D, +y, t, S.cfg.up), next = Math.min(...[goal, 2500, 5000, 10000, 20000].filter(n => n > sum && n <= goal)), left = next - sum;
-  if (y >= '2027' && t.slice(5, 7) > '01' && t.slice(8) <= '03' && sum < goal) out.push(row('fin', '<span class="big2 n">' + y + '</span>', `Cel roku: ${C.num(goal)}`, `Policzony na nowo z ${fan() ? 'jego' : 'Twojego'} tempa. Zostało ${C.num(goal - sum)}.`, 'yearview'));
+  const t = today(), y = t.slice(0, 4), out = [], c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t, S.cfg.cd) : null, g = S.gift, has = fan() ? !!g : g?.has, who = esc(S.cfg.fan);
+  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), goal = C.yearGoal(D, +y, t, S.cfg.up, S.cfg.goal), next = Math.min(...[goal, 2500, 5000, 10000, 20000].filter(n => n > sum && n <= goal)), left = next - sum;
+  if (y >= '2027' && t.slice(5, 7) > '01' && t.slice(8) <= '03' && sum < goal) out.push(row('fin', '<span class="big2 n">' + y + '</span>', `Cel roku: ${C.num(goal)}`, `Policzony na nowo pod to, co już zrobione. Zostało ${C.num(goal - sum)}.`, 'yearview'));
   if (t.slice(5) >= '12-27' && sum && left <= 300) { const d = 32 - +t.slice(8); out.push(row('fin', '<span class="big2 n">' + left + '</span>', `Finał ${y}`, `Tyle brakuje do ${C.num(next)}. ${d > 1 ? `Zostały ${d} dni, po ${Math.ceil(left / d)} dziennie.` : 'Dziś ostatni dzień!'}`, 'yearach')); }
   if (t.slice(5) >= '12-27' && sum >= goal && !fan() && S.meta.upNo !== y) out.push(row('fin', '<span class="big2 n">✓</span>', `Cel roku zrobiony: ${C.num(goal)}`, 'Dasz radę więcej? Nie musisz.', 'yup'));
   if (t.slice(5) <= '01-10' && Object.keys(D).some(d => d.startsWith(y - 1))) out.push(row('fin', '<span class="big2 n">' + (y - 1) + '</span>', fan() ? `Rok ${y - 1}: ${esc(S.cfg.name)}` : `Twój rok ${y - 1}`, 'Zobacz podsumowanie.', 'year'));
   if (c && !(g?.opened || g?.opened_at) || c && t <= C.addDays(c.end, 7)) {
     const gift = has ? (fan() ? 'Nagroda schowana.' : `${who} schowała nagrodę.`) : fan() ? 'Wymyśl nagrodę!' : 'Prezent czeka na pomysł Julii.'.replace('Julii', who === 'Julia' ? 'Julii' : 'kibica');
     const [ti, tx] = c.over ? ['Wyzwanie ukończone!', fan() ? gift : g?.opened ? 'Nagroda otwarta.' : has ? 'Dotknij i otwórz nagrodę.' : gift] : c.lost ? ['Wyzwanie przerwane', `Po ${c.done} ${c.done === 1 ? 'dniu' : 'dniach'}. ${fan() ? 'Może zacząć od nowa.' : 'Możesz zacząć od nowa.'}`]
-      : c.wait ? ['Wyzwanie: 30 dni z pompkami', `Start za ${C.dni(c.wait)}. ${gift}`] : [`Wyzwanie: ${c.done} z 30 dni`, gift];
-    out.push(row(fan() && !has && !c.lost ? 'ask' : c.over && has && !g?.opened && !fan() ? 'ask' : '', GIFT, ti, tx + (c.on && !c.lost ? `<u><i style="width:${c.done / 30 * 100}%"></i></u>` : ''), 'chal', fan() && !has && !c.lost ? 'Wpisz' : ''));
+      : c.wait ? [`Wyzwanie: ${C.dni(c.len)} z pompkami`, `Start za ${C.dni(c.wait)}. ${gift}`] : [`Wyzwanie: ${c.done} z ${c.len} dni`, gift];
+    out.push(row(fan() && !has && !c.lost ? 'ask' : c.over && has && !g?.opened && !fan() ? 'ask' : '', GIFT, ti, tx + (c.on && !c.lost ? `<u><i style="width:${c.done / c.len * 100}%"></i></u>` : ''), 'chal', fan() && !has && !c.lost ? 'Wpisz' : ''));
   }
   return out.length ? `<div class="gls">${out.join('')}</div>` : '';
 }
-/** Cel roku liczony z tempa, odświeżany pierwszego dnia miesiąca. */
-function yearBar(y, sum) {
-  const g = C.yearGoal(D, y, today(), S.cfg.up), left = g - sum, d = Math.round((Date.UTC(y, 11, 31) - Date.parse(today())) / 864e5) + 1;
-  const more = left <= 0 && !fan() && +today().slice(0, 4) === y ? `<button class="txt" style="padding:0" data-a="yup">Dam radę więcej</button>` : '';
-  return `<div class="yb"><div class="row"><span>Cel roku<small>${left <= 0 ? 'Zrobiony!' : `Zostało ${C.num(left)}, po ${Math.ceil(left / d)} dziennie`}</small></span><b class="n">${C.num(g)}</b></div><u><i style="width:${Math.min(100, sum / g * 100)}%"></i></u>${y > 2026 ? '<p class="dim">Liczy się z tempa: średnia z pełnych miesięcy razy cały rok. Zmienia się pierwszego dnia miesiąca, a w grudniu już nie rośnie.</p>' : ''}${more}</div>`;
+/** Cele trwającego tygodnia, miesiąca i roku: cel dnia razy dni robocze (szczegóły w Core: weekGoal, monthGoal, yearGoal). */
+function goalOf(per) {
+  const t = today(), y = t.slice(0, 4), w = C.weekStart(t), [a, b, g] = per === 'week' ? [w, C.addDays(w, 6), C.weekGoal(D, t, S.cfg.goal)] : per === 'month' ? [t.slice(0, 7) + '-01', t.slice(0, 7) + '-31', C.monthGoal(D, t, S.cfg.goal)] : [y + '-01-01', y + '-12-31', C.yearGoal(D, +y, t, S.cfg.up, S.cfg.goal)];
+  return { g, sum: C.sumRange(D, a, b) };
+}
+const GN = { week: ['Tydzień', 'Cel tygodnia', 'Cel dnia razy 5 dni roboczych. Weekend to zapas, a gdy ćwiczysz też w weekendy, kolejne cele rosną.'], month: ['Miesiąc', 'Cel miesiąca', 'Cel dnia razy dni robocze. W trakcie miesiąca nie rośnie, a co poniedziałek może zmaleć, żeby dało się go zrobić.'], year: ['Rok', 'Cel roku', 'To, co już zrobione, plus cel dnia razy dni robocze do końca roku. Liczy się od nowa pierwszego dnia miesiąca, a w grudniu już nie rośnie.'] };
+const gbar = (sum, g) => `<u><i style="width:${Math.min(100, sum / g * 100)}%"></i></u>`;
+/** Trzy cele obok siebie: ekran „Dziś” i panel kibica. */
+const goals3 = () => `<section><h2>Cele</h2><div class="g3">${['week', 'month', 'year'].map(p => { const { g, sum } = goalOf(p); return `<button data-a="gview" data-k="${p}"><b>${GN[p][0]}</b><span>${sum >= g ? `${C.num(sum)}, cel zrobiony` : `${C.num(sum)} z ${C.num(g)}`}</span>${gbar(sum, g)}</button>`; }).join('')}</div></section>`;
+function goalBar(per) {
+  const { g, sum } = goalOf(per), left = g - sum, y = +today().slice(0, 4), more = per === 'year' && left <= 0 && !fan() ? `<button class="txt" style="padding:0" data-a="yup">Dam radę więcej</button>` : '';
+  return `<div class="yb"><div class="row"><span>${GN[per][1]}<small>${left <= 0 ? 'Zrobiony!' : `Zostało ${C.num(left)}`}</small></span><b class="n">${C.num(g)}</b></div>${gbar(sum, g)}${per !== 'year' || y > 2026 ? `<p class="dim">${fan() ? GN[per][2].replace('gdy ćwiczysz', 'gdy ćwiczy') : GN[per][2]}</p>` : ''}${more}</div>`;
 }
 /** Zrobiony cel roku sam nie rośnie; podnosi go tylko ćwiczący. */
 function upSheet() {
-  const y = +today().slice(0, 4), g = C.yearGoal(D, y, today(), S.cfg.up), n = C.raiseTo(D, y, today(), g, S.cfg.goal), sum = C.sumRange(D, y + '-01-01', y + '-12-31'); if (fan() || sum < g) return;
+  const y = +today().slice(0, 4), g = C.yearGoal(D, y, today(), S.cfg.up, S.cfg.goal), n = C.raiseTo(D, y, today(), g, S.cfg.goal), sum = C.sumRange(D, y + '-01-01', y + '-12-31'); if (fan() || sum < g) return;
   open('Cel roku zrobiony!', `<p>Masz ${C.pompki(sum)} w ${y} roku, a cel to ${C.num(g)}. Dasz radę więcej? Do ${C.num(n)} brakuje ${C.num(n - sum)}.</p><div class="stack"><button class="btn go" data-a="yupdo" data-n="${n}">Podnieś do ${C.num(n)}</button><button class="btn" data-a="yupno">Zostaje ${C.num(g)}</button></div>`);
 }
-/** Szczegóły wyzwania; kibic wpisuje tu nagrodę, ćwiczący widzi zamknięty prezent aż do końca. */
+const past = () => S.gh?.length ? `<section><h2>Zdobyte nagrody</h2>${S.gh.map(x => `<div class="row"><span>${esc(x.text)}<small>${C.dni(x.days)}${x.start ? `, od ${C.fmtDay(x.start, true)}` : ''}</small></span></div>`).join('')}</section>` : '';
+const spareTxt = c => !c.spare ? '' : `<div class="row"><span>${c.spare > 1 ? 'Dni ratunkowe' : 'Dzień ratunkowy'}<small>${c.spare > 1 ? 'Tyle opuszczonych dni nie przerywa wyzwania' : 'Jeden opuszczony dzień nie przerywa wyzwania'}</small></span><b>${c.spare > 1 ? `zużyte ${c.miss.length} z ${c.spare}` : c.miss.length ? 'zużyty ' + C.fmtDay(c.miss[0]) : 'w zapasie'}</b></div>`;
+/** Szczegóły wyzwania dla ćwiczącego: zamknięty prezent aż do końca. Kibic ma to samo w panelu. */
 function chalSheet() {
-  const t = today(); if (!S.cfg.ch) return; const c = C.challenge(D, S.cfg.ch, t), g = S.gift, has = fan() ? !!g : g?.has, open2 = g?.opened || g?.opened_at, who = esc(S.cfg.fan), me = esc(S.cfg.name);
-  const facts = `<div class="row"><span>Czas</span><b>${C.fmtDay(c.start)} – ${C.fmtDay(c.end)}</b></div><div class="row"><span>Zrobione dni</span><b>${c.done} z 30</b></div><div class="row"><span>Dzień ratunkowy<small>Jeden opuszczony dzień nie przerywa wyzwania</small></span><b>${c.miss.length ? 'zużyty ' + C.fmtDay(c.miss[0]) : 'w zapasie'}</b></div>`;
-  if (fan()) return open('Nagroda za 30 dni', `<div class="medal gf">${GIFT}<p>${open2 ? `${me} ma to za sobą i otworzył nagrodę!` : `${me} robi pompki codziennie przez 30 dni. Zobaczy tylko zamknięty prezent, a co jest w środku, dopiero na końcu.`}</p></div>
-    <label class="f">${open2 ? 'Twoja nagroda' : 'Twoja nagroda'}<textarea id="rew" maxlength="300" placeholder="Np. kolacja w ulubionej restauracji" ${open2 ? 'readonly' : ''}>${esc(g?.text || '')}</textarea></label><p class="bad" id="err"></p>
-    ${open2 ? '' : `<button class="btn go wide" data-a="reward">${has ? 'Zmień nagrodę' : 'Schowaj do prezentu'}</button>`}<section>${facts}</section>`);
-  open('Wyzwanie: 30 dni', `<div class="medal gf ${open2 ? 'op' : ''}">${GIFT}${g?.reward ? `<b>${esc(g.reward)}</b><p>Nagroda od: ${who}. Zasłużona!</p>` : `<p>${has ? c.over ? 'Udało się! Prezent możesz już otworzyć.' : `${who} schowała tu nagrodę. Otworzy się po 30 dniach.` : `${who} może tu schować nagrodę. Dostanie o tym powiadomienie.`}</p>`}</div>
-    ${c.over && has && !open2 ? '<button class="btn go wide" data-a="opengift">Otwórz nagrodę</button>' : ''}<p class="dim" style="margin:4px 0 8px">Codziennie choć jedna seria. Liczy się regularność, nie wynik. Dni wyzwania mają kreskę w kalendarzu.</p>${facts}
-    <div class="stack">${c.lost ? '<button class="btn go" data-a="restart">Zacznij od nowa dzisiaj</button>' : ''}<button class="btn" data-a="chcal">Pokaż w kalendarzu</button></div>`);
+  if (fan()) return nav('panel'); const t = today(); if (!S.cfg.ch) return; const c = C.challenge(D, S.cfg.ch, t, S.cfg.cd), g = S.gift, has = g?.has, open2 = g?.opened, who = esc(S.cfg.fan);
+  open(`Wyzwanie: ${C.dni(c.len)}`, `<div class="medal gf ${open2 ? 'op' : ''}">${GIFT}${g?.reward ? `<b>${esc(g.reward)}</b><p>Nagroda od: ${who}. Zasłużona!</p>` : `<p>${has ? c.over ? 'Udało się! Prezent możesz już otworzyć.' : `${who} schowała tu nagrodę. Otworzy się, gdy ukończysz wyzwanie.` : `${who} może tu schować nagrodę. Dostanie o tym powiadomienie.`}</p>`}</div>
+    ${c.over && has && !open2 ? '<button class="btn go wide" data-a="opengift">Otwórz nagrodę</button>' : ''}<p class="dim" style="margin:4px 0 8px">Codziennie choć jedna seria. Liczy się regularność, nie wynik. Dni wyzwania mają kreskę w kalendarzu.</p>
+    <div class="row"><span>Czas</span><b>${C.fmtDay(c.start)} – ${C.fmtDay(c.end)}</b></div><div class="row"><span>Zrobione dni</span><b>${c.done} z ${c.len}</b></div>${spareTxt(c)}
+    <div class="stack">${c.lost && !open2 ? '<button class="btn go" data-a="restart">Zacznij od nowa dzisiaj</button>' : ''}<button class="btn" data-a="chcal">Pokaż w kalendarzu</button></div>${past()}`);
+}
+
+/* --- panel kibica --- */
+const CHEER = { no: ['Dasz radę, wierzę w Ciebie! 💪', 'Jedna seria i masz z głowy 😉', 'Prezent czeka, a ja razem z nim 🎁', 'Kto dziś zrobi pompki, ten dostanie buziaka 😘', 'Podłoga tęskni za Tobą 😄', 'Zrób dziesięć dla mnie ❤️', 'Popatrzę, jak ćwiczysz? 😏', 'Nie odpuszczaj, tak dobrze Ci idzie!'], yes: ['Jestem z Ciebie dumna ❤️', 'Widziałam! Robisz wrażenie 😍', 'Mój siłacz 💪', 'Tak trzymaj, nagroda coraz bliżej 🎁', 'Te ramiona to na mnie działają 😏', 'Jeszcze jedna seria? 😉'] };
+/** Cztery propozycje na dziś, inne każdego dnia i inne przed treningiem niż po nim. */
+const cheers = () => { const l = CHEER[D[today()] ? 'yes' : 'no'], k = Math.round(Date.parse(today()) / 864e5); return [0, 1, 2, 3].map(i => l[(k + i) % l.length]); };
+function panel() {
+  const t = today(), n = D[t] || 0, g = S.cfg.goal, me = esc(S.cfg.name), c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t, S.cfg.cd) : null, gf = S.gift, end = gf?.opened_at;
+  const [ti, tx, btn] = !c ? ['Nie ma jeszcze wyzwania', 'Wyznacz, ile dni ma ćwiczyć, i schowaj nagrodę.', 'Wyznacz wyzwanie'] : end ? ['Nagroda odebrana!', `${me} ma to za sobą. Pora na kolejny cel.`, 'Wyznacz nowe wyzwanie'] : c.over ? ['Wyzwanie ukończone!', gf ? `Teraz ${me} może otworzyć nagrodę. Potem wyznaczysz kolejną.` : 'Wpisz nagrodę, żeby mógł ją otworzyć.', gf ? 'Zmień nagrodę' : 'Wpisz nagrodę']
+    : c.lost ? ['Wyzwanie przerwane', `Zrobione dni: ${c.done}. Możesz dać mu nowy start.`, 'Wyznacz nowy start'] : c.wait ? [`Wyzwanie: ${C.dni(c.len)}`, `Start za ${C.dni(c.wait)}, ${C.fmtDay(c.start)}.`, gf ? 'Zmień dni albo nagrodę' : 'Schowaj nagrodę'] : [`Dzień ${c.nr} z ${c.len}`, `Zrobione dni: ${c.done}. Koniec ${C.fmtDay(c.end)}.`, gf ? 'Zmień dni albo nagrodę' : 'Schowaj nagrodę'];
+  return `<h1>Twój panel</h1><div class="cols pcols"><div><button class="pst" data-a="tab" data-k="dzis"><span>${me} dzisiaj<small>${streakTxt(C.streak(D, t), n)}</small></span><b class="n">${n}</b><em>${n >= g ? 'cel zrobiony' : 'z ' + g}</em>${gbar(n, g)}</button>${topReact()}
+    <section><h2>Wyzwanie i nagroda</h2><div class="pch"><div>${GIFT}<span><b>${ti}</b>${tx}</span></div>${c && !end && !c.lost && !c.wait ? gbar(c.done, c.len) : ''}${gf?.text ? `<p>${end ? 'Nagroda' : 'W prezencie'}: ${esc(gf.text)}</p>` : ''}<button class="btn go wide" data-a="chedit">${btn}</button></div></section>
+    <section><h2>Zmotywuj go</h2><div class="chr">${cheers().map(x => `<button data-a="chset">${x}</button>`).join('')}</div><textarea id="cheer" maxlength="200" placeholder="Albo napisz coś od siebie" aria-label="Wiadomość"></textarea><button class="btn go wide" data-a="cheer">Wyślij</button></section></div>
+    <div><section><h2>Przypomnienia dla Ciebie</h2><div class="row"><span id="lfr">Przypomnij mi, żeby go zmotywować<small>Gdy trwa wyzwanie, a on dziś jeszcze nie ćwiczył</small></span><input type="time" id="frt" value="${S.meta.fr || '18:00'}" aria-labelledby="lfr" ${S.meta.fr ? '' : 'disabled'}><input type="checkbox" class="sw" id="frs" aria-labelledby="lfr" ${S.meta.fr ? 'checked' : ''}></div></section>${goals3()}${past()}</div></div>`;
+}
+/** Ustawianie wyzwania: długość i data końca to jedno, zmiana jednego przestawia drugie. Trwającego nie da się przesunąć, tylko skrócić albo wydłużyć. */
+function chEdit() {
+  const t = today(), c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t, S.cfg.cd) : null, end = S.gift?.opened_at, only = c?.over && !end, run = c && !end && !c.lost && !c.wait, st = !c || end || c.lost ? C.addDays(t, c?.lost && !end ? 0 : 1) : c.start, len = end || !c ? 30 : c.len;
+  open(only ? 'Nagroda' : !c || end ? 'Nowe wyzwanie' : 'Zmień wyzwanie', `${only ? `<input type="hidden" id="cs" value="${st}"><input type="hidden" id="cd" value="${len}">` : `<div class="row"><span>Start${run ? '<small>Już trwa</small>' : ''}</span><input type="date" id="cs" value="${st}" min="${run ? st : t}" ${run ? 'disabled' : ''} aria-label="Start"></div>
+    <div class="row"><span>Ile dni</span><div class="pm"><button data-a="chn" data-n="-1" aria-label="Mniej dni">−</button><input id="cd" class="n" inputmode="numeric" value="${len}" aria-label="Ile dni"><button data-a="chn" data-n="1" aria-label="Więcej dni">+</button></div></div><div class="chr day">${[7, 14, 30, 60, 100].map(x => `<button data-a="chn" data-v="${x}">${x}</button>`).join('')}</div>
+    <div class="row"><span>Koniec</span><input type="date" id="ce" value="${C.addDays(st, len - 1)}" min="${C.addDays(st, 2)}" aria-label="Koniec"></div><p class="dim" id="cx" style="padding-top:8px"></p>`}
+    <label class="f">Nagroda<textarea id="rew" maxlength="300" placeholder="Np. kolacja w ulubionej restauracji">${esc(end ? '' : S.gift?.text || '')}</textarea></label><p class="bad" id="err"></p><button class="btn go wide" data-a="chsave">${only || run ? 'Zapisz zmiany' : 'Zapisz wyzwanie'}</button>${only ? '' : `<p class="dim" style="margin-top:10px">${esc(S.cfg.name)} dowie się o dniach, ale nie zobaczy, co jest w prezencie.</p>`}`); chSync();
+}
+const chSpare = () => { const n = +$('#cd').value, s = n < 7 ? 0 : Math.max(1, Math.floor(n / 30)); return s ? `Ćwiczy codziennie, a ${s === 1 ? 'jeden opuszczony dzień' : `${C.dni(s)} przerwy`} mu wybaczamy.` : 'Ćwiczy codziennie, bez dnia przerwy.'; };
+function chSync(from) {
+  const s = $('#cs'), n = $('#cd'), e = $('#ce'); if (!e || !s.value) return;
+  if (from === 'ce') { if (e.value) n.value = Math.round((Date.parse(e.value) - Date.parse(s.value)) / 864e5) + 1; } else if (+n.value >= 1) e.value = C.addDays(s.value, Math.min(365, +n.value) - 1);
+  e.min = C.addDays(s.value, 2); $('#cx').textContent = chSpare();
 }
 /** Rok w liczbach, liczony z tych samych danych co reszta. */
 function yearSheet(y) {
@@ -295,15 +329,15 @@ function introBody(k) {
     inapp: () => `<h1>Otwórz w Chrome</h1><p>Tutaj nie da się zainstalować aplikacji ani zalogować.</p><a class="btn go wide" href="${esc(intent(true))}">Otwórz w Chrome</a><p class="dim">Nie działa? Dotknij trzech kropek u góry i wybierz otwieranie w przeglądarce.</p>`,
     about: () => `<h1>Co tu znajdziesz</h1><p>${by} robi pompki, a Ty dostajesz takie wiadomości:</p>
       <div class="nt demo"><div class="nm"><span class="ni">💪</span><span><b>${by} dołożył serię, ma już 40</b><span>Do celu zostało 20.</span></span></div><div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([x, e]) => `<button class="nr" data-a="idemo" data-k="${x}" aria-label="${REL[x]}">${e}</button>`).join('')}</div></div><p class="dim" id="idemo">Dotknij ikonki i zobacz, co się stanie.</p>
-      ${pts([['🎁', 'Wymyślasz nagrodę', 'Za 30 dni z pompkami. Do końca zobaczy tylko zamknięty prezent.'], ['📅', 'Widzisz, jak mu idzie', 'Dzisiejszy wynik, kalendarz, rekordy i osiągnięcia.']])}<button class="btn go wide" data-a="iset" data-f="seen">Dalej</button>`,
+      ${pts([['🎁', 'Wymyślasz nagrodę', 'Za wytrwanie w wyzwaniu. Do końca zobaczy tylko zamknięty prezent.'], ['📅', 'Widzisz, jak mu idzie', 'Dzisiejszy wynik, kalendarz, rekordy i osiągnięcia.']])}<button class="btn go wide" data-a="iset" data-f="seen">Dalej</button>`,
     install: () => intro.inst ? `<h1>Zainstalowano!</h1><p>Dokończymy już w aplikacji. Od teraz otwieraj ją z ekranu telefonu.</p><a class="btn go wide" href="${esc(intent())}">Otwórz aplikację</a><p class="dim">Nie otwiera się? Poszukaj ikony <b>Pompki</b> na ekranie telefonu. Czasem pojawia się po kilkunastu sekundach.</p>`
       : `<h1>Zainstaluj aplikację</h1><div class="iapp"><img src="icons/icon-192.png" alt="" width="64" height="64"><p>Pompki pojawią się na ekranie telefonu jak zwykła aplikacja. Otworzysz je jednym dotknięciem i dostaniesz powiadomienia.</p></div>
       ${inst ? `<ol class="how"><li>Dotknij <b>Zainstaluj</b> poniżej</li><li>W okienku Chrome potwierdź <b>Zainstaluj</b></li><li>Otwórz <b>Pompki</b> z ekranu telefonu</li></ol><button class="btn go wide" data-a="iinst">Zainstaluj</button>` : `<ol class="how"><li>Dotknij <b>⋮</b> w prawym górnym rogu Chrome</li><li>Wybierz <b>Zainstaluj aplikację</b> lub <b>Dodaj do ekranu głównego</b></li><li>Potwierdź <b>Zainstaluj</b></li><li>Otwórz <b>Pompki</b> z ekranu telefonu</li></ol>`}${skip('noinst', 'Nie da się? Zostań w przeglądarce')}`,
     login: () => Cloud.ready() || introTry ? `<h1>Zaloguj się</h1><p>Tylko raz. ${by} połączy się z Tobą sam.</p>${introTry ? '<p class="dim">To samo konto co w badmintonie.</p><button class="btn go wide" data-a="iset" data-f="x">Zaloguj przez Google</button>' : login()}` : `<h1>Zaloguj się</h1><p class="dim">Łączę się. Jeśli to trwa, sprawdź internet.</p>`,
     wait: () => `<h1>Łączę z: ${by}</h1><p class="dim">To potrwa chwilę. Potrzebny jest internet.</p>`,
     push: () => `<h1>Włącz powiadomienia</h1><p>Dzięki nim telefon da znać, gdy ${by} zrobi serię, cel albo rekord. Zareagujesz prosto z powiadomienia.</p><ol class="how"><li>Dotknij <b>Włącz</b> poniżej</li><li>W okienku telefonu wybierz <b>Zezwól</b></li></ol><p class="bad" id="ierr">${/denied|unsupported|error/.test(pushState) ? PUSH[pushState] : ''}</p><button class="btn go wide" data-a="ipush">Włącz</button>${skip('nopush', 'Później')}`,
-    gift: () => `<h1>Wymyśl nagrodę</h1><p>Od ${C.fmtDay(S.cfg.ch || today())} ${by} robi pompki przez 30 dni. Co dostanie, jeśli mu się uda?</p><div class="gf">${GIFT}</div><textarea id="irew" maxlength="300" placeholder="Np. kolacja w ulubionej restauracji" aria-label="Nagroda"></textarea><p class="bad" id="ierr"></p><button class="btn go wide" data-a="irew">Schowaj do prezentu</button><p class="dim">Zobaczy tylko, że prezent czeka. Możesz go zmienić, dopóki jest zamknięty.</p>${skip('nogift', 'Wymyślę później')}`,
-    end: () => `<h1>Gotowe!</h1><p>Tu wszystko znajdziesz:</p>${pts([['🔔', 'Dzwonek u góry', 'Wszystkie wiadomości. Tam reagujesz i czytasz starsze.'], ['💪', 'Dziś', 'Ile pompek jest na liczniku i jak idzie wyzwanie.'], ['📅', 'Historia', 'Kalendarz dzień po dniu.'], ['🏆', 'Rekordy', 'Najlepsze wyniki i osiągnięcia.'], ['⚙️', 'Ustawienia', 'Suwaki u góry po prawej: dźwięki i powiadomienia.']])}<button class="btn go wide" data-a="iend">${introTry ? 'Zakończ podgląd' : 'Zaczynamy'}</button>`,
+    gift: () => `<h1>Wymyśl nagrodę</h1><p>Od ${C.fmtDay(S.cfg.ch || today())} ${by} robi pompki przez ${C.dni(S.cfg.cd || 30)}. Co dostanie, jeśli mu się uda?</p><div class="gf">${GIFT}</div><textarea id="irew" maxlength="300" placeholder="Np. kolacja w ulubionej restauracji" aria-label="Nagroda"></textarea><p class="bad" id="ierr"></p><button class="btn go wide" data-a="irew">Schowaj do prezentu</button><p class="dim">Zobaczy tylko, że prezent czeka. Możesz go zmienić, dopóki jest zamknięty.</p>${skip('nogift', 'Wymyślę później')}`,
+    end: () => `<h1>Gotowe!</h1><p>Tu wszystko znajdziesz:</p>${pts([['🔔', 'Dzwonek u góry', 'Wszystkie wiadomości. Tam reagujesz i czytasz starsze.'], ['❤️', 'Panel', 'Wyzwanie i nagroda, słowa zachęty i Twoje przypomnienia.'], ['💪', 'Dziś', 'Ile pompek jest na liczniku.'], ['📅', 'Historia', 'Kalendarz dzień po dniu.'], ['🏆', 'Rekordy', 'Najlepsze wyniki i osiągnięcia.'], ['⚙️', 'Ustawienia', 'Suwaki u góry po prawej: dźwięki i powiadomienia.']])}<button class="btn go wide" data-a="iend">${introTry ? 'Zakończ podgląd' : 'Zaczynamy'}</button>`,
   }[k]();
 }
 function paintIntro() {
@@ -321,7 +355,7 @@ function welcome() {
   paintIntro();
 }
 const liveBtn = () => PC() ? '<button class="btn wide off" data-a="live" aria-disabled="true">Licz na żywo</button>' : '<button class="btn go wide" data-a="live">Licz na żywo</button>';
-function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal, ch = S.cfg.ch ? C.challenge(D, S.cfg.ch, t) : null; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''} ${chCls(ch, d)}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${`<i>${i + 1}</i>`}${ch && d === ch.end ? GIFT : ''}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
+function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal, ch = S.cfg.ch ? C.challenge(D, S.cfg.ch, t, S.cfg.cd) : null; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''} ${chCls(ch, d)}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${`<i>${i + 1}</i>`}${ch && d === ch.end ? GIFT : ''}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
 const MEDAL = '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>';
 const disc = (t, n) => `<i class="t${t}" title="${C.LV[t]}">${n}</i>`;
 /** Jedno osiągnięcie: medal w kolorze poziomu, postęp do następnego i licznik zdobyć (cnt = [0, brązy, srebra, złota, diamenty]). */
@@ -342,6 +376,7 @@ function medal(l) {
   open(l.length > 1 ? 'Nowe osiągnięcia' : 'Nowe osiągnięcie', `<div class="medal t${top}"><svg viewBox="0 0 24 24">${MEDAL}</svg>${l.map(x => `<b>${x.name}: ${C.LV[x.tier]}</b><p>${C.cap(x.text)}.${ord(x.times)}</p>`).join('')}</div><button class="btn go wide" data-a="close" id="ok">Super</button>`); $('#ok').focus();
 }
 const V = {
+  panel,
   dzis() {
     const t = today(), n = D[t] || 0, g = S.cfg.goal, st = C.streak(D, t), sets = S.sets.filter(s => !s.del && s.day === t).sort((a, b) => a.at - b.at), left = g - n;
     return `${nudge()}<div class="cols"><div>
@@ -353,7 +388,7 @@ const V = {
     ${fan() ? topReact() : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
     ${liveBtn()}${hint()}`}${goals()}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => setBtn(s)).join('')}</div></section>` : ''}
-    <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
+    ${goals3()}<section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
   },
   historia() {
     const t = today(), g = S.cfg.goal; let a, b, title, prev, body;
@@ -366,11 +401,11 @@ const V = {
     return `<div class="seg">${[['week', 'Tydzień'], ['month', 'Miesiąc'], ['year', 'Rok']].map(([k, l]) => `<button data-a="per" data-k="${k}" aria-pressed="${per === k}">${l}</button>`).join('')}</div>
     <div class="step"><button class="ico" data-a="step" data-n="-1" aria-label="Wcześniej">${LEFT}</button><h1>${title}</h1><button class="ico" data-a="step" data-n="1" aria-label="Później" ${(per === 'month' ? at.slice(0, 7) >= maxM() : cur) ? 'disabled' : ''}>${RIGHT}</button></div>
     <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}</span></div>
-    <p class="dim">${ps && at <= today() ? `${diff >= 0 ? 'O ' + C.num(diff) + ' więcej' : 'O ' + C.num(-diff) + ' mniej'} niż ${{ week: 'tydzień', month: 'miesiąc', year: 'rok' }[per]} wcześniej` : '&nbsp;'}</p>${per === 'year' && cur ? yearBar(+a.slice(0, 4), sum) : ''}${body}
+    <p class="dim">${ps && at <= today() ? `${diff >= 0 ? 'O ' + C.num(diff) + ' więcej' : 'O ' + C.num(-diff) + ' mniej'} niż ${{ week: 'tydzień', month: 'miesiąc', year: 'rok' }[per]} wcześniej` : '&nbsp;'}</p>${cur ? goalBar(per) : ''}${body}
     ${cur ? '' : '<div style="text-align:center;margin-top:16px"><button class="txt" data-a="now">Wróć do dzisiaj</button></div>'}`;
   },
   rekordy() {
-    const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], yg = C.yearGoal(D, +y, t, S.cfg.up);
+    const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], yg = C.yearGoal(D, +y, t, S.cfg.up, S.cfg.goal);
     const name = { day: k => C.fmtDay(k, true), week: k => C.fmtWeek(k) + ' ' + C.addDays(k, 6).slice(0, 4), month: C.fmtMonth }[rank];
     return `<h1>Rekordy</h1><div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, ${yg > yr ? `jeszcze ${C.num(yg - yr)} do ${C.num(yg)}` : `cel ${C.num(yg)} zrobiony`}</div>
     <div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(all)}</span>łącznie</div></div>
@@ -384,21 +419,22 @@ function feed() {
     return `
     ${S.events.length ? S.events.slice(0, 40).map(e => `<article class="msg"><time>${when(e)}</time><b>${esc(e.title)}</b><p>${esc(e.body)}</p>${fan() ? reBar(e) : e.react ? `<span class="got">${RE[e.react]} od: ${esc(S.cfg.fan)}</span>` : ''}</article>`).join('') : `<p>${fan() ? 'Pierwsza wiadomość pojawi się, gdy na liczniku przybędzie pompek.' : 'Zapisz pompki, a pojawi się tu pierwsza wiadomość.'}</p>`}`;
 }
-let shown = '';
+let shown = '', wasFan = fan();
 function render() {
-  calc();
-  const html = (DEMO ? `<div class="note"><span>${fan() ? 'Oglądasz telefon Julii.' : 'Podgląd. Styczeń i luty są z Twoich zrzutów, grudzień jest przykładowy.'}</span><button class="txt" data-a="swap">${fan() ? 'Wróć' : 'Telefon Julii'}</button></div>` : '') + (DESK ? DV[tab] : V[tab])();
+  calc(); if (fan() !== wasFan) { wasFan = fan(); tab = home(); } // telefon, który właśnie został kibicem, zaczyna od panelu
+  const html = (DEMO ? `<div class="note"><span>${fan() ? 'Oglądasz telefon Julii.' : 'Podgląd. Styczeń i luty są z Twoich zrzutów, grudzień jest przykładowy.'}</span><button class="txt" data-a="swap">${fan() ? 'Wróć' : 'Telefon Julii'}</button></div>` : '') + (DESK && DV[tab] || V[tab])();
   const bar = !Cloud.enabled || DEMO ? '' : (!Cloud.ready() ? '' : !Cloud.user() ? `<div class="note"><span>Zaloguj się, żeby pompki były bezpieczne w chmurze.</span><button class="txt" data-a="settings">Zaloguj</button></div>` : fan() && pushState !== 'on' ? `<div class="note"><span>Włącz powiadomienia, żeby wiedzieć, kiedy ${esc(S.cfg.name)} ćwiczy.</span><button class="txt" data-a="pushon">Włącz</button></div>` : !fan() && !pushState && (S.cfg.r1 || S.cfg.r2) ? `<div class="note"><span>Włącz powiadomienia, żeby dostawać przypomnienia o pompkach.</span><button class="txt" data-a="pushon">Włącz</button></div>` : '');
   if (shown !== bar + html) {
-    const f = document.activeElement?.id, keep = [...$('#view').querySelectorAll('input')].map(i => [i.id, i.dataset.d, i.value]);
+    const f = document.activeElement?.id, keep = [...$('#view').querySelectorAll('input:not(.sw), textarea')].map(i => [i.id, i.dataset.d, i.value]);
     $('#view').innerHTML = shown = bar + html;
     for (const [id, d, v] of keep) { const i = document.getElementById(id); if (i && i.dataset.d === d) { i.value = v; if (f === id) i.focus(); } }
   }
-  $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${k === 'dzis' ? ring() : I[k]}</svg>${l}</button>`).join('') + (DESK ? `<button data-a="notes" class="bell"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 0 0-12 0c0 6.500-2.500 8.500-2.500 8.500h17S18 15 18 8.500M13.700 20.500a2 2 0 0 1-3.400 0"/></svg>Powiadomienia<i class="bdg" hidden></i></button>${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
+  $('#nav').innerHTML = TABS().map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${k === 'dzis' ? ring() : k === 'panel' ? I.kibic : I[k]}</svg>${l}</button>`).join('') + (DESK ? `<button data-a="notes" class="bell"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 0 0-12 0c0 6.500-2.500 8.500-2.500 8.500h17S18 15 18 8.500M13.700 20.500a2 2 0 0 1-3.400 0"/></svg>Powiadomienia<i class="bdg" hidden></i></button>${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
   $('#net').textContent = netTxt; badge();
 }
-function go(k) { if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
-function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else { go(V[h] ? h : 'dzis'); const w = { notif: notes, kibic: notes, wyzwanie: chalSheet, rok: yearSheet }[h]; if (w) { history.replaceState(null, '', '#dzis'); w(); } } }
+const home = () => fan() ? 'panel' : 'dzis';
+function go(k) { if (k === 'panel' && !fan()) k = 'dzis'; if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
+function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else { go(V[h] ? h : home()); const w = { notif: notes, kibic: notes, wyzwanie: chalSheet, rok: yearSheet }[h]; if (w) { history.replaceState(null, '', '#dzis'); w(); } } }
 addEventListener('hashchange', route);
 /* Zakładki nie zostawiają wpisów w historii przeglądarki: wpis „do przodu” dawał w Chrome biały pas przy prawej krawędzi
    (podgląd gestu, zahaczany m.in. przy robieniu zrzutu; to samo co v431 w badmintonie). */
@@ -414,6 +450,7 @@ function back() {
 /* --- okna --- */
 const sheet = $('#sheet');
 function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+sheet.addEventListener('input', e => { if (['cs', 'cd', 'ce'].includes(e.target.id)) chSync(e.target.id); if ($('#ce') && $('#err')) $('#err').textContent = ''; });
 let nsw = null; // przesunięcie w prawo usuwa, w lewo chowa do archiwum; ikona pod spodem mówi, co się stanie
 const under = () => sheet.querySelector('.nu'), unsw = a => { const u = under(); if (u) { u.removeAttribute('class'); u.remove(); } a.style.transition = 'transform .2s'; a.style.transform = ''; setTimeout(() => { a.style.transition = ''; a.classList.remove('swp'); }, 210); }; // tło z ikoną znika od razu, nie prześwituje przez wracającą wiadomość
 let held = 0, holdT = 0;
@@ -461,10 +498,11 @@ const stFan = () => { const n = ON.filter(([k]) => S.cfg.on[k] !== false).length
 const SYS = 'sounds/pompki-powiadomienie.mp3?v=29';
 const sysSound = `<div class="row"><span>Dźwięk powiadomienia<small>Do ustawienia w telefonie, gra przy zamkniętej aplikacji</small></span><button class="ico" data-a="sysplay" aria-label="Posłuchaj dźwięku powiadomienia"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z"/></svg></button><button class="ico dl" data-a="sysdl" aria-label="Pobierz dźwięk powiadomienia"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></button></div>
   <details class="hw"><summary>Jak ustawić go w telefonie</summary><ol class="how"><li>Pobierz dźwięk strzałką powyżej, najlepiej do folderu <b>Notifications</b></li><li>Przytrzymaj ikonę <b>Pompki</b> na ekranie telefonu i wybierz <b>Informacje o aplikacji</b></li><li>Wejdź w <b>Powiadomienia</b>, dotknij rodzaju powiadomień, potem <b>Dźwięk</b></li><li>Wybierz plik <b>Pompki powiadomienie</b>. Szukaj go w „Moje dźwięki”, „Na urządzeniu” albo przez plus</li></ol><p class="dim">Nazwy mogą się trochę różnić zależnie od telefonu. Nie widać pliku? Przenieś go w aplikacji Pliki do folderu „Notifications”.</p></details>`;
+const gsum = () => `Tydzień ${C.num(goalOf('week').g)}, miesiąc ${C.num(goalOf('month').g)}`;
 function settings() {
   const u = Cloud.user(), c = S.cfg;
   const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>` : login();
-  open('Ustawienia', `<div class="cfgs">${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
+  open('Ustawienia', `<div class="cfgs">${fan() ? '' : `<div class="row"><span>Cel na dzień<small id="gsum">${gsum()}</small></span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
   ${grp('remind', 'Twoje powiadomienia', stRemind(), pushRow() + `<div class="subs ${pushState === 'on' ? '' : 'dimmed'}" data-m="push"><p class="dim" style="margin-top:10px">Przypomnij mi, gdy:</p>` + [['r1', 'nic dziś nie zrobiłem'], ['r2', 'cel jest niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join('') + testBtn() + '</div>')}
   ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div><div class="row"><span>Pierwsze wejście<small>Zobacz, co pokaże się po otwarciu linku</small></span><button class="txt" data-a="itry">Podgląd</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
   ${fan() && u ? `<section><h2>Twoje powiadomienia</h2>${pushRow()}${testBtn()}</section>` : ''}
@@ -530,7 +568,7 @@ L.addEventListener('close', () => { lock?.release().catch(() => {}); lock = null
 /* --- wszystkie przyciski --- */
 const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { open('Skopiuj ręcznie', `<textarea readonly>${esc(t)}</textarea>`); } };
 /** Kalendarz sięga do bieżącego miesiąca albo do końca wyzwania. */
-const maxM = () => { const t = today().slice(0, 7), e = S.cfg.ch ? C.addDays(S.cfg.ch, 29).slice(0, 7) : ''; return e > t ? e : t; };
+const maxM = () => { const t = today().slice(0, 7), e = S.cfg.ch ? C.addDays(S.cfg.ch, (S.cfg.cd || 30) - 1).slice(0, 7) : ''; return e > t ? e : t; };
 function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= maxM(), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
 const ACT = {
   tab: d => { nav(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
@@ -541,7 +579,7 @@ const ACT = {
   astep: d => { const y = scrollY, k = d.k, n = k === 'month' ? C.addMonths(aKey[k], +d.n) : String(+aKey[k] + +d.n), max = k === 'month' ? today().slice(0, 7) : today().slice(0, 4); if (n <= max) aKey[k] = n; render(); scrollTo(0, y); },
   rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; nav('historia'); },
   react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); snd('react'); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.push(); },
-  goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
+  goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); $('#gsum').textContent = gsum(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.medals(D); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.medals(D) - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
   iset: d => introNext(d.f), idemo: d => { floatUp(d.k); snd('react'); $('#idemo').textContent = `Tak samo wypłynie u niego na telefonie.`; }, iend: () => { if (introTry) { introTry = false; intro = { end: 1 }; paintIntro(); } else { intro = { end: 1 }; try { localStorage.setItem(IK, '{"end":1}'); } catch (_) {} paintIntro(); } },
   iinst: async () => { if (introTry) return introNext(); if (!installEv) return paintIntro(); const e = installEv; await e.prompt(); const { outcome } = await e.userChoice; installEv = null; if (outcome === 'accepted') introSet({ inst: 1 }); else paintIntro(); },
@@ -557,13 +595,25 @@ const ACT = {
   ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => flap(true, () => mark(inbox().filter(n => !n.read).map(n => n.id))), ntclear: () => { snd('sweep'); mark(inbox().map(n => n.id), true); paintNotes(); toast('Wyczyszczono powiadomienia', '', null, 'keep', 2500); },
   ntkeep: d => { keep(d.id, true); toast('W archiwum. Znajdziesz je w Ustawieniach', 'Cofnij', () => keep(d.id, false), 'keep', 5000); }, ntback: d => { keep(d.id, false); toast('Wróciło do powiadomień', '', null, 'keep', 2500); }, arch: archive,
   nreact: d => { const e = S.events.find(x => x.id === d.id); if (!e || e.react) return; ACT.react(d); mark([d.n]); paintNotes(); toast(`Wysłano ${REL[d.k]} ${RE[d.k]}`, '', null, 'react', 2500); },
-  reward: async () => { const t = $('#rew').value.trim(); if (!t) { $('#err').textContent = 'Wpisz, co ma być w prezencie.'; return $('#rew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#err').textContent = /opened/.test(m) ? 'Nagroda jest już otwarta.' : 'Nie udało się zapisać. Spróbuj z internetem.'; else { sheet.close(); render(); toast(`Schowane! ${S.cfg.name} widzi tylko zamknięty prezent.`); } },
   opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
-  restart: () => { S.cfg.ch = today(); S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast('Wyzwanie rusza od dzisiaj'); },
+  restart: async () => { const m = await Cloud.restart().catch(() => 'net'); if (m) return toast('Nie udało się. Spróbuj z internetem.'); render(); sheet.close(); toast('Wyzwanie rusza od dzisiaj'); },
+  chedit: chEdit, chn: d => { const i = $('#cd'); i.value = d.v || Math.min(365, Math.max(3, (+i.value || 30) + +d.n)); chSync('cd'); },
+  chsave: async () => {
+    const st = $('#cs').value, n = +$('#cd').value, t = $('#rew').value.trim(), bad = x => { $('#err').textContent = x; };
+    if (!st) return bad('Wybierz dzień startu.'); if (!(n >= 3 && n <= 365)) return bad('Wyzwanie może mieć od 3 do 365 dni.'); if (!t) { bad('Wpisz, co ma być w prezencie.'); return $('#rew').focus(); }
+    const m = await Cloud.setChallenge(st, n, t).catch(() => 'net'); if (m) return bad(/running|done/.test(m) ? 'Wyzwanie zmieniło się w międzyczasie. Zamknij to okno i spróbuj jeszcze raz.' : /bad_days/.test(m) ? 'Koniec wyzwania musi być dzisiaj albo później.' : 'Nie zapisano. Spróbuj z internetem.');
+    sheet.close(); render(); snd('love'); toast('Zapisane');
+  },
+  chset: (d, b) => { const i = $('#cheer'); i.value = b.textContent; },
+  cheer: async () => {
+    const i = $('#cheer'), t = i.value.trim(); if (!t) return i.focus(); const m = await Cloud.cheer(t).catch(() => 'net');
+    if (m) return toast(/too_many/.test(m) ? 'Na dziś już dość wiadomości.' : 'Nie wysłano. Spróbuj z internetem.'); $('#cheer').value = ''; snd('react'); floatUp('heart'); toast(`Wysłane do: ${esc(S.cfg.name)}`);
+  },
+  gview: d => { per = d.k; at = today(); nav('historia'); },
   rinfo: d => { const e = S.events.find(x => x.id === d.id); if (!e?.react) return; const n = (S.notes || []).find(x => x.kind === 'react' && x.ev === e.id); floatUp(e.react); snd(fan() ? 'react' : 'love'); toast(`${fan() ? 'Twoja reakcja' : S.cfg.fan + ' przesyła'}: ${REL[e.react]} ${RE[e.react]}${n ? `, ${C.ymd(new Date(n.at)) === e.day ? '' : C.fmtDay(C.ymd(new Date(n.at))) + ' '}o ${hour(n.at)}` : ''}`, '', null, 'react', 3000); },
   yup: upSheet, yupno: () => { S.meta.upNo = today().slice(0, 4); save(); render(); sheet.close(); },
   yupdo: d => { const n = +d.n; S.cfg.up = { y: +today().slice(0, 4), g: n }; S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast(`Nowy cel roku: ${C.num(n)}`); },
-  yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
+  yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today(), S.cfg.cd); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   logo: () => { logoReps(); if (tab !== 'dzis') nav('dzis'); scrollTo({ top: 0, behavior: 'smooth' }); },
   sysplay: () => { const a = window.sysA ||= new Audio(SYS); a.currentTime = 0; a.play().catch(() => toast('Nie udało się odtworzyć. Spróbuj z internetem.')); }, sysdl: async () => { // okno „gdzie zapisać”, jak w badmintonie; bez niego albo po błędzie zwykłe pobranie
@@ -587,14 +637,18 @@ const ACT = {
   install: async () => { sheet.close(); await installEv.prompt(); installEv = null; render(); },
 };
 document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#pad')) setTimeout(snd, 0, 'tap'); }, true);
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
+$('#view').addEventListener('change', async e => { // godzina przypomnień kibica
+  if (!/^fr[ts]$/.test(e.target.id)) return; const on = $('#frs').checked, v = on ? $('#frt').value || '18:00' : null; $('#frt').disabled = !on; if (e.target.id === 'frs') snd(on ? 'on' : 'off');
+  const m = await Cloud.fanRemind(v).catch(() => 'net'); if (m) toast('Nie zapisano. Spróbuj z internetem.'); else { S.meta.fr = v; save(); } render();
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset, b); });
 let tx = null; $('#view').addEventListener('touchstart', e => { tx = tab === 'historia' && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.changedTouches[0].clientX - tx[0], y = e.changedTouches[0].clientY - tx[1]; tx = null; if (Math.abs(x) > 60 && Math.abs(y) < 45) move(x < 0 ? 1 : -1); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (intro?.inst) introSet({ inst: 0 }); else paintIntro(); if (DESK) render(); });
 addEventListener('appinstalled', () => { installEv = null; if (!intro || intro.end) return; introSet({ inst: 1 }); setTimeout(() => { if (!alone() && ANDROID) location.href = intent(); }, 1200); });
 
 /* --- komputer --- */
-const DV = DeskViews({ topReact, yearBar, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, setBtn, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ topReact, goalBar, goals3, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, setBtn, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);
@@ -640,7 +694,7 @@ if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http'
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data?.type === 'push') { // reakcje wypływają ikonkami, osiągnięcie ma medal i fanfarę: tylko dla nich dymek jest zbędny
       const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sOn('win') && sfxReady() && !document.hidden;
-      if (!own) { snd(fan() || /^(🎁|💗)/u.test(e.data.title) ? 'love' : 'ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
+      if (!own) { snd(fan() || /^(🎁|💗|💌)/u.test(e.data.title) ? 'love' : 'ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
     if (e.data?.type === 'sync') Cloud.poke(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });

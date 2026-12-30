@@ -15,7 +15,7 @@ window.DeskViews = k => {
       ${fan() ? k.topReact() : `<div class="d-add">${entry('now', t, 'Ile pompek')}<div class="quick">${[10, 15, 20, 25].map(x => `<button data-a="add" data-n="${x}">+${x}</button>`).join('')}</div></div>
       ${k.lastRow() || '<p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>'}${k.liveBtn()}${k.hint()}`}${k.goals()}</div>
       <div><section><h2>Serie dzisiaj</h2>${chips(t)}</section>
-      <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section>
+      ${k.goals3()}<section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section>
       <section class="d-month"><h2>${C.fmtMonth(t.slice(0, 7))}</h2>${calGrid(t.slice(0, 7), 'mini')}</section></div></div>`;
     },
     historia() {
@@ -28,13 +28,13 @@ window.DeskViews = k => {
       <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}${prev ? `<br><span class="dim">O ${C.num(Math.abs(diff))} ${diff >= 0 ? 'więcej' : 'mniej'} niż miesiąc wcześniej</span>` : ''}</span></div></div>
       <div><section class="d-day"><h2>${C.fmtDay(sel, true)}</h2><p class="dim">${C.DNI[C.weekday(sel)]}, razem ${C.pompki(D[sel] || 0)}</p>${chips(sel)}${fan() || sel > t ? '' : entry('day', sel, 'Dopisz pompki do tego dnia')}</section>
       <section><h2>Tydzień ${C.fmtWeek(w)}<span class="n r">${C.num(ws)}</span></h2>${bars(weekList(w).map(x => ({ ...x, now: x.d === sel })), g, 'wk')}</section>
-      <section><h2>Rok ${y}<span class="n r">${C.num(ys)}</span></h2>${String(y) === k.today().slice(0, 4) ? k.yearBar(+y, ys) : ''}${bars(year, 1, 'yr')}</section></div></div>`;
+      <section><h2>Rok ${y}<span class="n r">${C.num(ys)}</span></h2>${String(y) === k.today().slice(0, 4) ? k.goalBar('year') : ''}${bars(year, 1, 'yr')}</section></div></div>`;
     },
     rekordy() {
-      const D = k.D(), t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), yg = C.yearGoal(D, +y, t), next = yg > yr ? yg : (Math.floor(yr / 500) + 1) * 500, ls = C.longestStreak(D), best = C.ranking(D, 'day')[0];
+      const D = k.D(), t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), yg = C.yearGoal(D, +y, t, k.S().cfg.up, k.S().cfg.goal), ls = C.longestStreak(D), best = C.ranking(D, 'day')[0];
       const nm = { day: x => C.fmtDay(x, true), week: x => C.fmtWeek(x), month: C.fmtMonth };
       const col = (kind, title) => { const r = C.ranking(D, kind); return `<section><h2>${title}</h2>${r.length ? `<ol>${r.slice(0, 7).map(x => `<li><button data-a="goto" data-k="${kind}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${nm[kind](x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Czeka na pierwsze pompki.</p>'}</section>`; };
-      return `<div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div><div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(C.sumRange(D, '0', '9'))}</span>łącznie</div></div>
+      return `<div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, ${yg > yr ? `jeszcze ${C.num(yg - yr)} do ${C.num(yg)}` : `cel ${C.num(yg)} zrobiony`}</div><div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(C.sumRange(D, '0', '9'))}</span>łącznie</div></div>
       <div class="d-rank part">${col('day', 'Najlepsze dni')}${col('week', 'Najlepsze tygodnie')}${col('month', 'Najlepsze miesiące')}</div>
       <section class="part"><h2>Osiągnięcia</h2><div class="d-rank"><div><h3>Miesięczne</h3>${k.achPanel('month')}</div><div><h3>Roczne</h3>${k.achPanel('year')}</div><div><h3>Na zawsze</h3>${k.achPanel('all')}</div></div></section>`;
     },

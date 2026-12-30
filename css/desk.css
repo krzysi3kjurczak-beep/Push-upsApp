@@ -42,3 +42,5 @@
 .desk h3{font-size:17px;color:var(--mango)}.desk .d-rank .step h1{font-size:20px}.desk .d-rank .ah{margin-bottom:4px}.desk .d-rank>div:last-child .ah{margin:14px 0 10px;text-align:left}
 .desk nav .bell{margin-top:0}.desk nav .bdg{position:static;margin-left:auto;min-width:22px;height:22px;line-height:22px}.desk nav .cfg{margin-top:0}.desk nav [data-k=rekordy]{margin-bottom:auto}.desk nav .inst{margin-top:0;order:-0}.desk #sheet[data-k=notes]{max-width:560px}
 .desk .top{background:none;box-shadow:none;bottom:auto}.desk{scroll-padding-top:0}
+/* panel kibica: dwie kolumny */
+.desk .pcols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 56px;align-items:start}.desk .pcols>div:last-child>section:first-child{margin-top:0}

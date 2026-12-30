@@ -29,3 +29,5 @@ Cel roku ma się dać osiągnąć: `supabase/yeargoal.sql` i `Core.yearGoal` (dw
 Dźwięk powiadomienia do pobrania: `sounds/pompki-powiadomienie.mp3` (akord C G D E). Instrumenty: VSCO 2 Community Edition (CC0).
 
 Dźwięki miotełki, zgniatanego papieru i koperty w centrum powiadomień są z badmintona (źródła: `docs/DZWIEKI-LICENCJE.md` w repozytorium badminton-stats).
+
+Cele tygodnia, miesiąca i roku: cel dnia × dni robocze (`Core.planDays`, `weekGoal`, `monthGoal`, `yearGoal`; w bazie `pompki_plan` i `pompki_year_goal`, zmieniać razem). Panel kibica, kolejne wyzwania, słowa zachęty i przypomnienia: `supabase/panel.sql`. Długość wyzwania i start zapisuje tylko baza (`pompki_set_challenge`, `pompki_ch_restart`), nigdy zapis profilu.

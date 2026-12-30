@@ -32,14 +32,24 @@
     for (const s of sets) if (!s.del && s.reps > 0) o[s.day] = (o[s.day] || 0) + s.reps;
     return o;
   }
-  /** Cel roku z tempa: suma pełnych miesięcy + ich średnia razy miesiące do końca, w górę do 500. W grudniu już nie rośnie: najwyżej tyle co w listopadzie, a tempo w dół do 100.
+  /** Dni, które liczą się do celu okresu: robocze i tyle weekendów, ile ćwiczący robił w ostatnich 4 tygodniach (8 z 8 = wszystkie). Kopia w bazie: pompki_plan. */
+  function planDays(days, a, b) {
+    let wd = 0, we = 0, done = 0; for (let d = a; d <= b; d = addDays(d, 1)) if (weekday(d) < 5) wd++; else we++;
+    for (let i = 1; i <= 28; i++) { const d = addDays(a, -i); if (weekday(d) > 4 && days[d]) done++; }
+    return wd + Math.floor(we * done / 8);
+  }
+  const weekGoal = (days, today, daily) => { const a = weekStart(today); return daily * planDays(days, a, addDays(a, 6)); };
+  /** Cel miesiąca nie rośnie w trakcie, a co poniedziałek może zmaleć do: to, co jest, plus cel dnia razy pozostałe dni. */
+  function monthGoal(days, today, daily) {
+    const m = today.slice(0, 7), a = m + '-01', b = `${m}-${pad(monthDays(m))}`, w = weekStart(today), plan = daily * planDays(days, a, b);
+    return w > a ? Math.min(plan, sumRange(days, a, addDays(w, -1)) + daily * planDays(days, w, b)) : plan;
+  }
+  /** Cel roku: pełne miesiące, jak wyszły, plus cel dnia razy dni do końca roku, w dół do 100. Liczony pierwszego dnia miesiąca, w grudniu już nie rośnie.
       up = {y, g}: cel podniesiony przez właściciela po zrobieniu. Kopia w bazie: pompki_year_goal. */
-  function yearGoal(days, y, today, up) {
+  function yearGoal(days, y, today, up, daily = 60) {
     const mine = up && +up.y === +y ? up.g : 0; if (y < 2027) return Math.max(2500, mine);
-    const to = (n, k, f) => Math[f](+n.toFixed(6) / k) * k, base = Math.max(2500, to(sumRange(days, y - 1 + '-01-01', y - 1 + '-12-31'), 500, 'ceil')), cm = +today.slice(0, 4) > +y ? 11 : +today.slice(5, 7) - 1;
-    const pace = c => { const m = Array.from({ length: Math.max(0, c) }, (_, i) => sumRange(days, `${y}-${pad(i + 1)}-01`, `${y}-${pad(i + 1)}-31`)), f = m.findIndex(x => x > 0), s = m.reduce((a, b) => a + b, 0); return f < 0 ? 0 : s + s * (12 - c) / (c - f); };
-    const old = Math.max(base, to(pace(Math.min(cm, 10)), 500, 'ceil')), dec = cm === 11 ? pace(11) : 0;
-    return Math.max(mine, dec ? Math.min(old, Math.max(100, to(dec, 100, 'floor'))) : old);
+    const from = m => { const a = `${y}-${pad(m)}-01`; return Math.max(100, Math.floor((sumRange(days, y + '-01-01', addDays(a, -1)) + daily * planDays(days, a, y + '-12-31')) / 100) * 100); }, m = +today.slice(0, 4) > +y ? 12 : +today.slice(5, 7);
+    return Math.max(mine, m === 12 ? Math.min(from(11), from(12)) : from(m));
   }
   /** O ile można podnieść zrobiony cel roku, żeby dało się zdążyć: tempo z 30 dni (co najmniej 15, najwyżej cel dnia) razy dni do końca. */
   function raiseTo(days, y, today, goal, daily) {
@@ -132,7 +142,7 @@
     goal: [(n, a) => `💪 Dzisiaj ${n} zrobił już ${a}!`, (n, a) => `💪 Cel na dziś odhaczony: ${pompki(a)}`, (n, a) => `💪 ${n} dowiózł. ${pompki(a)} na liczniku`, (n, a) => `💪 Jest! ${n} ma dzisiejsze ${a}`],
     total: [(n, a, s, t) => `🎯 ${n} ma już ${num(t)} pompek w tym roku!`],
     more: [(n, a) => `🚀 ${n} robi jeszcze! Już ${a}`, (n, a) => `🚀 Celu mu było mało: ${pompki(a)} i liczy dalej`, (n, a) => `🚀 ${n} się rozkręcił. Teraz ${a}`, (n, a) => `🚀 Kto go zatrzyma? ${pompki(a)} dzisiaj`],
-    chal: [(n, a, s, t, l, c) => c.over ? `🎉 Wyzwanie ukończone: 30 dni!` : `🎁 Wyzwanie: ${c.done} z 30 dni`],
+    chal: [(n, a, s, t, l, c) => c.over ? `🎉 Wyzwanie ukończone: ${dni(c.len)}!` : `🎁 Wyzwanie: ${c.done} z ${c.len} dni`],
     set: [(n, a) => `💪 ${n} dołożył serię, ma już ${a}`, (n, a) => `💪 Kolejna seria! ${n} jest na ${a}`, (n, a) => `💪 ${n} pcha dalej: ${a}`],
     start: [(n, a) => `🙌 ${n} zaczął dzisiejsze pompki: ${a}`, (n, a) => `🙌 Pierwsze ${a} za nim. ${n} ćwiczy!`, (n, a) => `🙌 ${n} już na podłodze, ma ${a}`],
   };
@@ -160,7 +170,7 @@
     const i = l[Math.floor(rnd() * l.length)]; used?.push(key + i); return list[i];
   }
 
-  function message({ days, day, before, after, goal, name, on = {}, ch = null, rnd = Math.random, used = null }) {
+  function message({ days, day, before, after, goal, name, on = {}, len, ch = null, rnd = Math.random, used = null }) {
     if (after <= before) return null;
     const hit = {}, others = Object.keys(days).filter(d => d !== day);
     const prevBest = others.reduce((m, d) => Math.max(m, days[d]), 0);
@@ -181,8 +191,8 @@
     }
     if (before < goal && after < goal && before > 0) hit.set = `Dołożył ${after - before}. Do celu zostało ${goal - after}.`;
     // wyzwanie: 10., 20. i ostatni dzień, liczone przy pierwszej serii dnia
-    const c = ch && before === 0 ? challenge(days, ch, day) : null;
-    if (c?.on && ([10, 20].includes(c.done) || c.over)) hit.chal = c.over ? 'Nagroda czeka na otwarcie.' : `Zostało ${dni(30 - c.nr)}.`;
+    const c = ch && before === 0 ? challenge(days, ch, day, len) : null;
+    if (c?.on && (c.done && c.done < c.len && (c.len < 20 ? c.done === Math.ceil(c.len / 2) : c.done % 10 === 0) || c.over)) hit.chal = c.over ? 'Nagroda czeka na otwarcie.' : `Zostało ${dni(c.len - c.nr)}.`;
     const each = { start: 'set', more: 'set', chal: 'ach' }, list = KINDS.filter(k => hit[k] && on[each[k] || k] !== false);
     if (!list.length) return null;
     const k = list[0], t = draw(TXT[k], 'T' + k, used, rnd);
@@ -194,14 +204,15 @@
   }
 
   /**
-   * Wyzwanie „30 dni”: start i 29 kolejnych dni, jeden dzień ratunkowy. nr = który dzień trwa, done = dni z pompkami, miss = opuszczone,
-   * over = ukończone (pompki 30. dnia albo ten dzień minął), lost = drugi opuszczony dzień.
+   * Wyzwanie: len kolejnych dni od startu; dni ratunkowe: poniżej 7 dni żaden, potem jeden na każde pełne 30 (co najmniej 1). nr = który dzień trwa, done = dni z pompkami, miss = opuszczone,
+   * over = ukończone (pompki 30. dnia albo ten dzień minął), lost = opuszczonych więcej niż spare.
    */
   function challenge(days, start, today, len = 30) {
+    const spare = len < 7 ? 0 : Math.max(1, Math.floor(len / 30));
     const end = addDays(start, len - 1), nr = Math.round((toU(today) - toU(start)) / 864e5) + 1; let done = 0; const miss = [];
     for (let i = 0; i < len; i++) { const d = addDays(start, i); if (days[d]) done++; else if (d < today) miss.push(d); }
-    const lost = miss.length > 1, over = !lost && done >= len - 1 && (!!days[end] || today > end);
-    return { start, end, len, nr: Math.min(nr, len), wait: nr < 1 ? 1 - nr : 0, on: nr >= 1 && today <= end, done, miss, lost, over };
+    const lost = miss.length > spare, over = !lost && done >= len - spare && (!!days[end] || today > end);
+    return { start, end, len, spare, nr: Math.min(nr, len), wait: nr < 1 ? 1 - nr : 0, on: nr >= 1 && today <= end, done, miss, lost, over };
   }
 
   /** Przypomnienie dla ćwiczącego; ten sam tekst liczy serwer (supabase/functions/pompki-push). Wariant zależy od dnia. */
@@ -234,5 +245,5 @@
     return { rows, bad };
   }
 
-  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
+  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, planDays, weekGoal, monthGoal, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);
