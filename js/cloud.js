@@ -107,7 +107,7 @@
       if (l) Object.assign(l, n); else { map.set(id, n); st.sets.push(n); }
     }
     for (const x of r.e || []) { const l = st.events.find(e => e.id === x.id); if (l) { if (!l.reactDirty) l.react = x.re || null; } else st.events.push({ id: x.id, kind: x.kind, title: x.title, body: x.body, day: x.day, at: Date.parse(x.at), react: x.re || null }); }
-    st.events.sort((a, b) => b.at - a.at); st.events.length = Math.min(st.events.length, 100);
+    st.events.sort((a, b) => b.at - a.at); st.events = window.Core.keepEvents(st.events);
     const m = st.meta.mark, notes = new Map((st.notes || []).map(n => [n.id, n]));
     for (const x of r.n || []) if (x.x || m.del.includes(x.id)) notes.delete(x.id); else notes.set(x.id, { id: x.id, kind: x.kind, title: x.title, body: x.body || '', go: x.go, ev: x.ev || null, at: Date.parse(x.at), read: !!x.rd || m.read.includes(x.id) });
     st.notes = [...notes.values()].sort((a, b) => b.at - a.at).slice(0, 60);

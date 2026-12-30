@@ -57,7 +57,7 @@ function flush() {
   clearTimeout(flushT); const p = S.pend; if (!p) return; S.pend = null;
   const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on, ch: S.cfg.ch });
   if (m) {
-    S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events.length = Math.min(S.events.length, 100);
+    S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events = C.keepEvents(S.events);
     if (DEMO) note(m); else if (Cloud.user() && S.meta.fans) toast(`${S.cfg.fan} dostanie wiadomość`, '', null, 'sent');
   }
   save(); if (m) render(); Cloud.push();
@@ -144,7 +144,11 @@ function hint() {
 }
 const RE = { heart: '❤️', strong: '💪', yum: '😋', clap: '👏' };
 const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>`;
-const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(e.at)) === today()); return r.length ? `<button class="thx" data-a="sent">${esc(S.cfg.fan)} reaguje: ${r.map(e => RE[e.react]).join(' ')}</button>` : ''; };
+/** Wiadomość z reakcją należy do serii zapisanej tuż przed nią; usunięta seria zabiera ikonkę ze sobą. */
+function reactOf(set) {
+  const e = S.events.find(e => e.react && e.day === set.day && set.at && set.at <= e.at && !S.sets.some(x => x.day === set.day && x.at > set.at && x.at <= e.at && !(x.del && x.upd <= e.at))); return e || null;
+}
+const setBtn = (s, cls = '') => { const e = reactOf(s); return `<span class="st ${cls}"><button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : 'title="Popraw albo usuń"'}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}${fan() ? '' : PEN}</button>${e ? `<button class="sr" data-a="rinfo" data-id="${e.id}" aria-label="Reakcja: ${REL[e.react]}">${RE[e.react]}</button>` : ''}</span>`; };
 const PEN = '<svg class="pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg>';
 /** Dyskretna droga do cofnięcia pomyłki: ostatni dzisiejszy zapis, a poprawianie i usuwanie dopiero w oknie. */
 const lastRow = () => {
@@ -291,8 +295,8 @@ const V = {
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
     <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${streakTxt(st, n)}</span></div>
     ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
-    ${liveBtn()}${hint()}${thanks()}`}${goals()}</div><div>
-    ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}${fan() ? '' : PEN}</button>`).join('')}</div></section>` : ''}
+    ${liveBtn()}${hint()}`}${goals()}</div><div>
+    ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => setBtn(s)).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
   },
   historia() {
@@ -367,7 +371,7 @@ function edit(id) { const s = S.sets.find(x => x.id === id); open('Popraw serię
 function day(d) {
   if (DESK) { sel = d; if (tab === 'historia') { at = d; return render(); } at = d; nav('historia'); return; }
   if (d > today()) return; const l = S.sets.filter(s => !s.del && s.day === d).sort((a, b) => a.at - b.at);
-  open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => `<button style="background:var(--up)" data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
+  open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => setBtn(s, 'up')).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
 }
 const PUSH = { on: 'Powiadomienia włączone', denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.', error: 'Nie udało się włączyć powiadomień. Spróbuj z internetem.' };
 const ON = [['set', 'Każda seria', 'Także pierwsza i te ponad cel'], ['goal', 'Cel dnia zrobiony'], ['ach', 'Osiągnięcia i wyzwanie', 'Powiadomienie dostajesz też Ty'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku']];
@@ -472,6 +476,7 @@ const ACT = {
   reward: async () => { const t = $('#rew').value.trim(); if (!t) { $('#err').textContent = 'Wpisz, co ma być w prezencie.'; return $('#rew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#err').textContent = /opened/.test(m) ? 'Nagroda jest już otwarta.' : 'Nie udało się zapisać. Spróbuj z internetem.'; else { sheet.close(); render(); toast(`Schowane! ${S.cfg.name} widzi tylko zamknięty prezent.`); } },
   opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
   restart: () => { S.cfg.ch = today(); S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast('Wyzwanie rusza od dzisiaj'); },
+  rinfo: d => { const e = S.events.find(x => x.id === d.id); if (!e?.react) return; const n = (S.notes || []).find(x => x.kind === 'react' && x.ev === e.id); floatUp(e.react); snd(fan() ? 'react' : 'love'); toast(`${fan() ? 'Twoja reakcja' : S.cfg.fan + ' przesyła'}: ${REL[e.react]} ${RE[e.react]}${n ? `, ${C.ymd(new Date(n.at)) === e.day ? '' : C.fmtDay(C.ymd(new Date(n.at))) + ' '}o ${hour(n.at)}` : ''}`, '', null, 'react', 3000); },
   yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   test: async () => {
@@ -495,7 +500,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e
 addEventListener('appinstalled', () => { installEv = null; if (!intro || intro.end) return; introSet({ inst: 1 }); setTimeout(() => { if (!alone() && ANDROID) location.href = intent(); }, 1200); });
 
 /* --- komputer --- */
-const DV = DeskViews({ yearBar, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ yearBar, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, setBtn, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);

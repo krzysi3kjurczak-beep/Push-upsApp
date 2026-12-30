@@ -38,6 +38,8 @@
     const cm = +today.slice(0, 4) > +y ? 11 : +today.slice(5, 7) - 1, m = Array.from({ length: Math.max(0, cm) }, (_, i) => sumRange(days, `${y}-${pad(i + 1)}-01`, `${y}-${pad(i + 1)}-31`)), f = m.findIndex(x => x > 0), s = m.reduce((a, b) => a + b, 0);
     return f < 0 ? base : Math.max(base, up(s + s * (12 - cm) / (cm - f)));
   }
+  /** 100 ostatnich wiadomości, a te z reakcją dłużej, bo ich ikonki widać przy seriach w historii. */
+  const keepEvents = l => { let n = 0; return l.filter((e, i) => i < 100 || e.dirty || e.reactDirty || (e.react && ++n <= 500)); };
   const sumRange = (days, a, b) => Object.keys(days).reduce((t, d) => d >= a && d <= b ? t + days[d] : t, 0);
 
   /** Seria dni z pompkami. Dzisiejszy dzień bez pompek jeszcze niczego nie przerywa. */
@@ -203,5 +205,5 @@
     return { rows, bad };
   }
 
-  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, yearGoal, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
+  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, yearGoal, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);
