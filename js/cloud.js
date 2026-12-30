@@ -1,7 +1,7 @@
 /* Pompki: chmura. Najpierw zapis w telefonie, potem wysyłka tego, co „dirty”, i pobranie tylko zmian od ostatniego razu. */
 (function () {
   const c = window.APP_CONFIG || {};
-  let sb = null, user = null, hooks = null, busy = null, again = false;
+  let sb = null, user = null, known = false, hooks = null, busy = null, again = false;
   const load = () => new Promise((ok, no) => {
     if (window.supabase) return ok();
     const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.append(s);
@@ -14,8 +14,8 @@
     try { await load(); } catch (_) { h.status('offline'); return; }
     sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
     sb.auth.onAuthStateChange((ev, s) => {
-      const id = s?.user?.id, was = user?.id; user = s?.user || null;
-      if (id !== was) setTimeout(() => { h.changed(); if (id) sync(); }, 0);
+      const id = s?.user?.id, was = user?.id; user = s?.user || null; const first = !known; known = true;
+      if (id !== was || first) setTimeout(() => { h.changed(); if (id) sync(); }, 0);
     });
   }
 
@@ -86,9 +86,9 @@
     }
     st.meta.cursor = cur;
     const ev = must(await sb.from('pompki_events').select('id, kind, title, body, day, created_at, pompki_reactions(kind)').eq('owner_id', owner).order('created_at', { ascending: false }).limit(40));
-    const known = new Map(st.events.map(e => [e.id, e]));
+    const have = new Map(st.events.map(e => [e.id, e]));
     for (const r of ev) {
-      const l = known.get(r.id), re = r.pompki_reactions?.[0]?.kind || null;
+      const l = have.get(r.id), re = r.pompki_reactions?.[0]?.kind || null;
       if (l) { if (!l.reactDirty) l.react = re; } else st.events.push({ id: r.id, kind: r.kind, title: r.title, body: r.body, day: r.day, at: Date.parse(r.created_at), react: re });
     }
     st.events.sort((a, b) => b.at - a.at); st.events.length = Math.min(st.events.length, 100);
@@ -111,7 +111,7 @@
     if (sub) { await sb.rpc('pompki_drop_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
   }
   window.Cloud = {
-    init, sync, pushOn, pushOff, enabled: !!c.cloud, user: () => user,
+    init, sync, pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
     google: () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
     email: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },
     // zakres „local”: wylogowuje tylko tę przeglądarkę

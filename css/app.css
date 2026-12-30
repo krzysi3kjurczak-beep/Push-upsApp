@@ -69,3 +69,4 @@ dialog{color:var(--ink);border:0;padding:0;background:var(--card)}dialog::backdr
 @media(max-height:700px){.big .n{font-size:72px}}
 @media(min-width:900px){#app,nav{max-width:1120px}#app{padding-left:110px}nav{inset:0 auto 0 max(0px,calc(50vw - 560px));flex-direction:column;justify-content:center;gap:10px;width:96px;margin:0;border-radius:0 24px 24px 0}nav button{flex:none}main{padding-bottom:40px}.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:start}.cols section:first-child{margin-top:8px}#sheet{margin:auto;border-radius:22px}.cal button{aspect-ratio:1/.8}.facts{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.msg.up{background:var(--up)}.thx{display:block;margin-top:12px;background:var(--pink);color:#3a0a22;border-radius:12px;padding:9px 14px;font-weight:700;min-height:44px}

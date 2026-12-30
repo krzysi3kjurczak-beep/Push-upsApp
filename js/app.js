@@ -47,7 +47,7 @@ function flush() {
     S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events.length = Math.min(S.events.length, 100);
     if (DEMO) note(m); else if (Cloud.user() && S.meta.fans) toast(`${S.cfg.fan} dostanie wiadomość`, '', null, 'sent');
   }
-  save(); if (m && tab === 'kibic') render(); Cloud.sync();
+  save(); if (m) render(); Cloud.sync();
 }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { render(); Cloud.sync(); } });
 
@@ -79,12 +79,20 @@ function anim(n) {
 
 /* --- ekrany --- */
 const I = { dzis: '<path d="M3 19h18M4 15l11-6 1 8M4 15l-1 2"/><circle cx="19" cy="7" r="2"/>', historia: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', rekordy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 20h8"/>', kibic: '<path d="M12 20S4 15 4 9.500A4 4 0 0 1 12 7a4 4 0 0 1 8 2.500C20 15 12 20 12 20z"/>' };
-const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy'], ['kibic', 'Kibic']];
+const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy'], ['kibic', 'Wiadomości']]; // ostatnia tylko u kibica
 const LEFT = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', RIGHT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const hour = t => { const d = new Date(t); return `${d.getHours()}:${C.pad(d.getMinutes())}`; };
 const bars = (list, goal, cls) => { const mx = Math.max(goal, 1, ...list.map(x => x.v)); return `<div class="${cls}">${list.map(x => `<button data-a="${x.a}" data-d="${x.d}" class="${x.v >= goal && x.v ? 'hit' : ''} ${x.now ? 'now' : ''}" aria-label="${esc(x.t)}: ${C.pompki(x.v)}">${x.v ? `<span class="n">${x.v}</span>` : ''}<i style="height:${(x.v / mx * 72).toFixed(1)}%"></i>${x.l}</button>`).join('')}</div>`; };
 const weekList = w => Array.from({ length: 7 }, (_, i) => { const d = C.addDays(w, i); return { a: 'day', d, v: D[d] || 0, l: C.DNI_S[i], t: C.fmtDay(d), now: d === today() }; });
 
+/** Podpowiedź z danych: cel robi się za łatwy, gdy przez 3 tygodnie wychodzi w co najmniej 3 z 4 dni treningowych (i było ich minimum 8). */
+function hint() {
+  const t = today(), g = S.cfg.goal, d = Object.keys(D).filter(x => x > C.addDays(t, -22) && x < t), ok = d.filter(x => D[x] >= g).length;
+  if (d.length < 8 || ok / d.length < .75 || (S.cfg.hint || '') > C.addDays(t, -14)) return '';
+  return `<div class="note" style="margin-top:14px"><span>Cel ${g} zrobiony w ${ok} z ${d.length} ostatnich dni z pompkami. Podnieść na ${g + 5}?</span><button class="txt" data-a="nohint">Nie</button><button class="txt" data-a="raise">Tak</button></div>`;
+}
+const RE = { heart: '❤️', clap: '👏', fire: '🔥', strong: '💪' };
+const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(e.at)) === today()); return r.length ? `<button class="thx" data-a="sent">${esc(S.cfg.fan)} reaguje: ${r.map(e => RE[e.react]).join(' ')}</button>` : ''; };
 const V = {
   dzis() {
     const t = today(), n = D[t] || 0, g = S.cfg.goal, st = C.streak(D, t), sets = S.sets.filter(s => !s.del && s.day === t).sort((a, b) => a.at - b.at), left = g - n;
@@ -95,7 +103,7 @@ const V = {
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
     <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${st ? C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij') : 'Zacznij nową serię dni'}</span></div>
     ${fan() ? '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>
-    <button class="btn go wide" data-a="live">Licz na żywo</button>`}</div><div>
+    <button class="btn go wide" data-a="live">Licz na żywo</button>${hint()}${thanks()}`}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
   },
@@ -122,20 +130,22 @@ const V = {
     ${r.length ? `<ol>${r.slice(0, 10).map(x => `<li><button data-a="goto" data-k="${rank}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${name(x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Ranking ruszy od pierwszych zapisanych pompek.</p>'}</section>
     <section><h2>Osiągnięcia</h2>${ach.map(a => `<div class="ach ${a.date ? '' : 'no'}"><svg viewBox="0 0 24 24">${a.date ? '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>' : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><b>${a.name}</b><div class="dim">${a.desc}${a.date ? ', ' + C.fmtDay(a.date, true) : ''}</div>${a.date ? '' : `<div class="bar"><i style="width:${a.now / a.n * 100}%"></i></div>`}</div></div>`).join('')}</section></div>`;
   },
-  kibic() {
-    const RE = { heart: '❤️', clap: '👏', fire: '🔥', strong: '💪' }, when = e => { const d = C.ymd(new Date(e.at)); return (d === today() ? 'Dzisiaj' : d === C.addDays(today(), -1) ? 'Wczoraj' : C.fmtDay(d)) + ' o ' + hour(e.at); };
-    return `<div class="kib"><h1>${fan() ? 'Wiadomości' : esc(S.cfg.fan)}</h1><p class="lead">${fan() ? `Daj znać, że widzisz. ${esc(S.cfg.name)} dostanie Twoją reakcję.` : 'Te wiadomości dostaje Twój kibic. Tu widać też reakcje.'}</p>
-    ${S.events.length ? S.events.slice(0, 40).map(e => `<article class="msg"><time>${when(e)}</time><b>${esc(e.title)}</b><p>${esc(e.body)}</p>${fan() ? `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>` : e.react ? `<span class="got">${RE[e.react]} od: ${esc(S.cfg.fan)}</span>` : ''}</article>`).join('') : `<p>${fan() ? 'Pierwsza wiadomość pojawi się, gdy na liczniku przybędzie pompek.' : 'Zapisz pompki, a pojawi się tu pierwsza wiadomość.'}</p>`}</div>`;
-  },
+  kibic: () => `<div class="kib"><h1>Wiadomości</h1><p class="lead">Daj znać, że widzisz. ${esc(S.cfg.name)} dostanie Twoją reakcję.</p>${feed()}</div>`,
 };
+function feed() {
+    const when = e => { const d = C.ymd(new Date(e.at)); return (d === today() ? 'Dzisiaj' : d === C.addDays(today(), -1) ? 'Wczoraj' : C.fmtDay(d)) + ' o ' + hour(e.at); };
+    return `
+    ${S.events.length ? S.events.slice(0, 40).map(e => `<article class="msg"><time>${when(e)}</time><b>${esc(e.title)}</b><p>${esc(e.body)}</p>${fan() ? `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>` : e.react ? `<span class="got">${RE[e.react]} od: ${esc(S.cfg.fan)}</span>` : ''}</article>`).join('') : `<p>${fan() ? 'Pierwsza wiadomość pojawi się, gdy na liczniku przybędzie pompek.' : 'Zapisz pompki, a pojawi się tu pierwsza wiadomość.'}</p>`}`;
+}
 function render() {
   calc();
   $('#view').innerHTML = (DEMO ? `<div class="note"><span>${fan() ? 'Oglądasz telefon Julii.' : 'Podgląd. Styczeń i luty są z Twoich zrzutów, grudzień jest przykładowy.'}</span><button class="txt" data-a="swap">${fan() ? 'Wróć' : 'Telefon Julii'}</button></div>` : '') + V[tab]();
-  $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${I[k]}</svg>${k === 'kibic' && fan() ? 'Wiadomości' : l}</button>`).join('');
+  if (Cloud.enabled && !DEMO) $('#view').insertAdjacentHTML('afterbegin', !Cloud.ready() ? '' : !Cloud.user() ? `<div class="note"><span>Zaloguj się, żeby pompki były bezpieczne w chmurze.</span><button class="txt" data-a="settings">Zaloguj</button></div>` : fan() && pushState !== 'on' ? `<div class="note"><span>Włącz powiadomienia, żeby wiedzieć, kiedy ${esc(S.cfg.name)} ćwiczy.</span><button class="txt" data-a="pushon">Włącz</button></div>` : '');
+  $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${I[k]}</svg>${l}</button>`).join('');
   $('#net').textContent = netTxt;
 }
 function go(k) { if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
-function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else go(V[h] ? h : 'dzis'); }
+function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else if (h === 'kibic' && !fan()) { go('dzis'); sent(); } else go(V[h] ? h : 'dzis'); }
 addEventListener('hashchange', route);
 
 /* --- okna --- */
@@ -150,17 +160,19 @@ function day(d) {
   if (d > today()) return; const l = S.sets.filter(s => !s.del && s.day === d).sort((a, b) => a.at - b.at);
   open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => `<button style="background:var(--up)" data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
 }
+const PUSH = { on: 'Powiadomienia włączone', denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.', error: 'Nie udało się włączyć powiadomień. Spróbuj z internetem.' };
 const ON = [['goal', 'Cel dnia zrobiony'], ['more', 'Każda seria ponad cel'], ['streak', 'Dni z rzędu', '3, 5, 7, 10, 14 i dalej'], ['record', 'Nowy rekord dnia'], ['total', 'Kolejne 500 w roku'], ['start', 'Pierwsza seria dnia']];
 function settings() {
   const u = Cloud.user(), c = S.cfg;
   open('Ustawienia', `${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
-  <section><h2>Co dostaje ${esc(c.fan)}</h2>${ON.map(([k, l, s]) => `<label class="row"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('')}</section>`}
+  <section><h2>Powiadomienia dla: ${esc(c.fan)}</h2><p class="dim">Wychodzą same po zapisaniu pompek. Wybierz, o czym.</p>${ON.map(([k, l, s]) => `<label class="row"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('')}<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button></section>`}
   <section><h2>Konto i powiadomienia</h2>${!Cloud.enabled ? `<p class="dim">Dane są na razie tylko w tym telefonie. Logowanie, kopia w chmurze i powiadomienia włączą się po podłączeniu bazy.</p>` : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>
     ${fan() ? '' : `<div class="row"><span>${esc(c.fan)}<small>${S.meta.fans ? 'Połączona' : 'Wyślij link i niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>`}
     <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : login()}</section>
   ${fan() ? '' : `<section><h2>Licznik na żywo</h2><label class="row"><span>Dźwięk przy każdej pompce</span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label></section>
   <section><h2>Dane</h2><div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}${installEv ? '<button class="btn go" data-a="install">Zainstaluj na telefonie</button>' : ''}</div></section>`}`);
 }
+const sent = () => open('Wysłane wiadomości', feed().replaceAll('class="msg"', 'class="msg up"'));
 const login = () => `<p class="dim">To samo konto co w badmintonie.</p><div class="stack"><button class="btn go" data-a="google">Zaloguj przez Google</button></div><label class="f">E-mail<input id="mail" type="email" autocomplete="username"></label><label class="f">Hasło<input id="pass" type="password" autocomplete="current-password"></label><p class="bad" id="err"></p><button class="btn wide" data-a="email" style="margin-top:12px">Zaloguj e-mailem</button>`;
 function importer() { open('Wklej z arkusza', `<p class="dim">W arkuszu zaznacz obie kolumny, datę i ilość, skopiuj i wklej tutaj.</p><textarea id="paste" style="margin-top:12px" placeholder="5 sty 2026	40&#10;7 sty 2026	60" aria-label="Dane z arkusza"></textarea><p id="info" style="min-height:3em;padding-top:8px"></p><button class="btn go wide" data-a="doimport" disabled>Dodaj</button>`); }
 /** Dni, które już mają wpis, pomijamy: wklejenie drugi raz niczego nie podwoi. */
@@ -173,7 +185,7 @@ sheet.addEventListener('input', e => {
 sheet.addEventListener('change', async e => {
   const t = e.target; if (t.dataset.on) { S.cfg.on[t.dataset.on] = t.checked; save(); }
   if (t.id === 'sound') { S.cfg.sound = t.checked; save(); }
-  if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; if (pushState && pushState !== 'on') toast({ denied: 'Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej aplikacji.', unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Zainstaluj aplikację z Chrome.' }[pushState] || 'Nie udało się włączyć powiadomień. Spróbuj z internetem.'); }
+  if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; if (pushState && pushState !== 'on') toast(PUSH[pushState] || PUSH.error); }
 });
 
 /* --- licznik na żywo: telefon na podłodze, nos albo palec dotyka ekranu --- */
@@ -201,6 +213,8 @@ const ACT = {
   react: d => { const e = S.events.find(x => x.id === d.id); e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}`); Cloud.sync(); },
+  sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
+  pushon: async () => { try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
   wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
   swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); location.hash = fan() ? 'kibic' : 'dzis'; render(); },
@@ -230,7 +244,7 @@ Cloud.init({
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(); setInterval(() => { if (dayNow !== today()) { flush(); dayNow = at = today(); if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) pushState = 'on'; }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type !== 'open') return; location.hash = 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
