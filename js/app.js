@@ -38,7 +38,7 @@ function add(reps, day = today(), quiet) {
     S.pend = S.pend || { day, before: D[day] || 0 };
     clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
-  const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); buzz(35);
+  const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.push(); buzz(35);
   const got = C.earned(D, day, was);
   if (got.length) { medal(got); if (!quiet) snd('record'); quiet = true; }
   if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
@@ -50,7 +50,7 @@ function change(id, reps, day) {
   const s = S.sets.find(x => x.id === id); if (!s) return;
   if (reps > 0) s.reps = Math.min(5000, reps); else s.del = true;
   if (day) s.day = day;
-  s.upd = Date.now(); s.dirty = true; save(); render(); Cloud.sync();
+  s.upd = Date.now(); s.dirty = true; save(); render(); Cloud.push();
 }
 /** Wiadomość do kibica: liczona z tego, co zostało po ewentualnym cofnięciu. */
 function flush() {
@@ -60,7 +60,7 @@ function flush() {
     S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events.length = Math.min(S.events.length, 100);
     if (DEMO) note(m); else if (Cloud.user() && S.meta.fans) toast(`${S.cfg.fan} dostanie wiadomość`, '', null, 'sent');
   }
-  save(); if (m) render(); Cloud.sync();
+  save(); if (m) render(); Cloud.push();
 }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { render(); Cloud.sync(); } });
 
@@ -159,7 +159,8 @@ const row = (cls, icon, title, text, act, btn) => `<button class="gl ${cls}" dat
 /** Finał roku i wyzwanie: jedna linijka na każde, szczegóły po dotknięciu. */
 function goals() {
   const t = today(), y = t.slice(0, 4), out = [], c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t) : null, g = S.gift, has = fan() ? !!g : g?.has, who = esc(S.cfg.fan);
-  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), next = [2500, 5000, 10000, 20000].find(n => n > sum), left = next - sum;
+  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), goal = C.yearGoal(D, +y, t), next = Math.min(...[goal, 2500, 5000, 10000, 20000].filter(n => n > sum)), left = next - sum;
+  if (y >= '2027' && t.slice(5, 7) > '01' && t.slice(8) <= '03' && sum < goal) out.push(row('fin', '<span class="big2 n">' + y + '</span>', `Cel roku: ${C.num(goal)}`, `Policzony na nowo z ${fan() ? 'jego' : 'Twojego'} tempa. Zostało ${C.num(goal - sum)}.`, 'yearview'));
   if (t.slice(5) >= '12-27' && sum && left <= 300) { const d = 32 - +t.slice(8); out.push(row('fin', '<span class="big2 n">' + left + '</span>', `Finał ${y}`, `Tyle brakuje do ${C.num(next)}. ${d > 1 ? `Zostały ${d} dni, po ${Math.ceil(left / d)} dziennie.` : 'Dziś ostatni dzień!'}`, 'yearach')); }
   if (t.slice(5) <= '01-10' && Object.keys(D).some(d => d.startsWith(y - 1))) out.push(row('fin', '<span class="big2 n">' + (y - 1) + '</span>', fan() ? `Rok ${y - 1}: ${esc(S.cfg.name)}` : `Twój rok ${y - 1}`, 'Zobacz podsumowanie.', 'year'));
   if (c && !(g?.opened || g?.opened_at) || c && t <= C.addDays(c.end, 7)) {
@@ -169,6 +170,11 @@ function goals() {
     out.push(row(fan() && !has && !c.lost ? 'ask' : c.over && has && !g?.opened && !fan() ? 'ask' : '', GIFT, ti, tx + (c.on && !c.lost ? `<u><i style="width:${c.done / 30 * 100}%"></i></u>` : ''), 'chal', fan() && !has && !c.lost ? 'Wpisz' : ''));
   }
   return out.length ? `<div class="gls">${out.join('')}</div>` : '';
+}
+/** Cel roku liczony z tempa, odświeżany pierwszego dnia miesiąca. */
+function yearBar(y, sum) {
+  const g = C.yearGoal(D, y, today()), left = g - sum, d = Math.round((Date.UTC(y, 11, 31) - Date.parse(today())) / 864e5) + 1;
+  return `<div class="yb"><div class="row"><span>Cel roku<small>${left <= 0 ? 'Zrobiony!' : `Zostało ${C.num(left)}, po ${Math.ceil(left / d)} dziennie`}</small></span><b class="n">${C.num(g)}</b></div><u><i style="width:${Math.min(100, sum / g * 100)}%"></i></u>${y > 2026 ? '<p class="dim">Liczy się z tempa: średnia z pełnych miesięcy razy cały rok. Zmienia się pierwszego dnia miesiąca.</p>' : ''}</div>`;
 }
 /** Szczegóły wyzwania; kibic wpisuje tu nagrodę, ćwiczący widzi zamknięty prezent aż do końca. */
 function chalSheet() {
@@ -199,7 +205,7 @@ function badge() {
 function mark(ids, del) {
   if (!ids.length) return; const m = S.meta.mark = S.meta.mark || { read: [], del: [] };
   if (del) { S.notes = S.notes.filter(n => !ids.includes(n.id)); m.del.push(...ids); } else { S.notes.forEach(n => { if (ids.includes(n.id)) n.read = true; }); m.read.push(...ids); }
-  save(); badge(); Cloud.sync();
+  save(); badge(); Cloud.push();
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4), d = C.ymd(new Date(t)); return m < 1 ? 'teraz' : m < 60 ? m + ' min temu' : d === today() ? 'dzisiaj o ' + hour(t) : d === C.addDays(today(), -1) ? 'wczoraj o ' + hour(t) : C.fmtDay(d) + ' o ' + hour(t); };
 const REL = { heart: 'serduszko', strong: 'siłę', yum: 'mniam', clap: 'brawa' };
@@ -209,7 +215,7 @@ function noteItem(n) {
   return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button></article>`;
 }
 const notesHtml = () => { const l = S.notes || [], n = l.filter(x => !x.read).length; return l.length ? `<div class="nbar"><span class="dim">${n ? `${n} ${C.plural(n, 'nowe', 'nowe', 'nowych')}` : 'Wszystkie przeczytane'}</span><span>${n ? '<button class="txt" data-a="ntread">Przeczytaj</button>' : ''}<button class="txt" data-a="ntclear">Wyczyść</button></span></div>${l.map(noteItem).join('')}` : `<p class="dim" style="padding:20px 0 30px;text-align:center">${Cloud.user() ? 'Brak powiadomień' : 'Zaloguj się, żeby dostawać powiadomienia.'}</p>`; };
-function notes() { open('Powiadomienia', `<div id="nl">${notesHtml()}</div>`, 'notes'); Cloud.sync(); }
+function notes() { open('Powiadomienia', `<div id="nl">${notesHtml()}</div>`, 'notes'); Cloud.poke(); }
 function paintNotes() { const x = $('#nl'), y = sheet.scrollTop; if (x) { x.innerHTML = notesHtml(); sheet.scrollTop = y; } }
 /* --- pierwsze wejście z linku od ćwiczącego, jak zaproszenie w badmintonie: najpierw o co chodzi, potem instalacja, logowanie, powiadomienia i nagroda ---
    Postęp trzymamy osobno od danych: na Androidzie zainstalowana aplikacja dzieli tę pamięć z Chrome i zaczyna tam, gdzie skończył Chrome. */
@@ -300,11 +306,11 @@ const V = {
     return `<div class="seg">${[['week', 'Tydzień'], ['month', 'Miesiąc'], ['year', 'Rok']].map(([k, l]) => `<button data-a="per" data-k="${k}" aria-pressed="${per === k}">${l}</button>`).join('')}</div>
     <div class="step"><button class="ico" data-a="step" data-n="-1" aria-label="Wcześniej">${LEFT}</button><h1>${title}</h1><button class="ico" data-a="step" data-n="1" aria-label="Później" ${(per === 'month' ? at.slice(0, 7) >= maxM() : cur) ? 'disabled' : ''}>${RIGHT}</button></div>
     <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}</span></div>
-    <p class="dim">${ps && at <= today() ? `${diff >= 0 ? 'O ' + C.num(diff) + ' więcej' : 'O ' + C.num(-diff) + ' mniej'} niż ${{ week: 'tydzień', month: 'miesiąc', year: 'rok' }[per]} wcześniej` : '&nbsp;'}</p>${body}
+    <p class="dim">${ps && at <= today() ? `${diff >= 0 ? 'O ' + C.num(diff) + ' więcej' : 'O ' + C.num(-diff) + ' mniej'} niż ${{ week: 'tydzień', month: 'miesiąc', year: 'rok' }[per]} wcześniej` : '&nbsp;'}</p>${per === 'year' && cur ? yearBar(+a.slice(0, 4), sum) : ''}${body}
     ${cur ? '' : '<div style="text-align:center;margin-top:16px"><button class="txt" data-a="now">Wróć do dzisiaj</button></div>'}`;
   },
   rekordy() {
-    const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], next = (Math.floor(yr / 500) + 1) * 500;
+    const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], yg = C.yearGoal(D, +y, t), next = yg > yr ? yg : (Math.floor(yr / 500) + 1) * 500;
     const name = { day: k => C.fmtDay(k, true), week: k => C.fmtWeek(k) + ' ' + C.addDays(k, 6).slice(0, 4), month: C.fmtMonth }[rank];
     return `<h1>Rekordy</h1><div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div>
     <div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(all)}</span>łącznie</div></div>
@@ -451,7 +457,7 @@ const ACT = {
   aper: d => { const y = scrollY; aPer = d.k; render(); scrollTo(0, y); },
   astep: d => { const y = scrollY, k = d.k, n = k === 'month' ? C.addMonths(aKey[k], +d.n) : String(+aKey[k] + +d.n), max = k === 'month' ? today().slice(0, 7) : today().slice(0, 4); if (n <= max) aKey[k] = n; render(); scrollTo(0, y); },
   rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; nav('historia'); },
-  react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); snd('react'); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
+  react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); snd('react'); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.push(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.medals(D); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.medals(D) - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
   iset: d => introNext(d.f), idemo: d => { floatUp(d.k); snd('react'); $('#idemo').textContent = `Tak samo wypłynie u niego na telefonie.`; }, iend: () => { if (introTry) { introTry = false; intro = { end: 1 }; paintIntro(); } else { intro = { end: 1 }; try { localStorage.setItem(IK, '{"end":1}'); } catch (_) {} paintIntro(); } },
@@ -466,7 +472,7 @@ const ACT = {
   reward: async () => { const t = $('#rew').value.trim(); if (!t) { $('#err').textContent = 'Wpisz, co ma być w prezencie.'; return $('#rew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#err').textContent = /opened/.test(m) ? 'Nagroda jest już otwarta.' : 'Nie udało się zapisać. Spróbuj z internetem.'; else { sheet.close(); render(); toast(`Schowane! ${S.cfg.name} widzi tylko zamknięty prezent.`); } },
   opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
   restart: () => { S.cfg.ch = today(); S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast('Wyzwanie rusza od dzisiaj'); },
-  chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
+  yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   test: async () => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return toast('Najpierw włącz powiadomienia na tym urządzeniu.');
@@ -489,7 +495,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e
 addEventListener('appinstalled', () => { installEv = null; if (!intro || intro.end) return; introSet({ inst: 1 }); setTimeout(() => { if (!alone() && ANDROID) location.href = intent(); }, 1200); });
 
 /* --- komputer --- */
-const DV = DeskViews({ maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ yearBar, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);
@@ -526,7 +532,7 @@ Cloud.init({
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
   react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); loveIn(); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && sheet.dataset.k === 'notes') paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => paintIntro());
-if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
+if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 3e5); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
   const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); aKey = { month: dayNow.slice(0, 7), year: dayNow.slice(0, 4), all: '' }; if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
@@ -537,7 +543,7 @@ if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http'
       if (!own) { snd(fan() || /^(🎁|💗)/u.test(e.data.title) ? 'love' : 'ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
-    if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+    if (e.data?.type === 'sync') Cloud.poke(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }

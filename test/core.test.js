@@ -31,3 +31,8 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.equal(ch(mk(9, [3]), '2027-01-09').lost, false); A.equal(ch(mk(9, [3, 5]), '2027-01-09').lost, true); A.equal(ch(mk(30, [7]), '2027-01-30').over, true); A.equal(ch(mk(29), '2027-01-30').over, false); A.equal(ch(mk(29), '2027-01-31').over, true); A.equal(ch(mk(30), '2027-01-30').end, '2027-01-30');
   const m = (n, sk) => C.message({ days: mk(n, sk), day: C.addDays('2027-01-01', n - 1), before: 0, after: 10, goal: 60, name: 'K', ch: '2027-01-01', rnd: r }); A.equal(m(10).kind, 'chal'); A.ok(m(9).kind !== 'chal'); A.ok(/ukończone/.test(m(30).title)); console.log(m(20).title, '|', m(20).body);
 }
+{ // cel roku z tempa
+  const d = { '2026-05-01': 2430, '2027-01-10': 900, '2027-02-10': 700, '2027-03-02': 50 };
+  A.equal(C.yearGoal(d, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal(d, 2027, '2027-01-20'), 2500); A.equal(C.yearGoal(d, 2027, '2027-02-01'), 11000); A.equal(C.yearGoal(d, 2027, '2027-03-05'), 10000);
+  A.equal(C.yearGoal({ '2026-05-01': 3100 }, 2027, '2027-06-01'), 3500); A.equal(C.yearGoal({ '2027-04-01': 600 }, 2027, '2027-05-02'), 5500); // start w kwietniu: 600 + 600 × 8
+}

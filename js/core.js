@@ -32,6 +32,12 @@
     for (const s of sets) if (!s.del && s.reps > 0) o[s.day] = (o[s.day] || 0) + s.reps;
     return o;
   }
+  /** Cel roku z tempa: suma pełnych miesięcy + ich średnia razy miesiące do końca, w górę do 500. Kopia w bazie: pompki_year_goal. */
+  function yearGoal(days, y, today) {
+    if (y < 2027) return 2500; const up = n => Math.ceil(+n.toFixed(6) / 500) * 500, base = Math.max(2500, up(sumRange(days, y - 1 + '-01-01', y - 1 + '-12-31')));
+    const cm = +today.slice(0, 4) > +y ? 11 : +today.slice(5, 7) - 1, m = Array.from({ length: Math.max(0, cm) }, (_, i) => sumRange(days, `${y}-${pad(i + 1)}-01`, `${y}-${pad(i + 1)}-31`)), f = m.findIndex(x => x > 0), s = m.reduce((a, b) => a + b, 0);
+    return f < 0 ? base : Math.max(base, up(s + s * (12 - cm) / (cm - f)));
+  }
   const sumRange = (days, a, b) => Object.keys(days).reduce((t, d) => d >= a && d <= b ? t + days[d] : t, 0);
 
   /** Seria dni z pompkami. Dzisiejszy dzień bez pompek jeszcze niczego nie przerywa. */
@@ -197,5 +203,5 @@
     return { rows, bad };
   }
 
-  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
+  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, yearGoal, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

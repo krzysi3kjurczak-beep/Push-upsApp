@@ -117,3 +117,4 @@ details{border-bottom:1px solid var(--up)}summary{display:flex;justify-content:s
 .gf .gift{color:var(--pink)}
 /* napis stoi pod ikoną, przyciski równo z tekstem; na wąskim telefonie maleją, ale zostają okrągłe */
 .nrs{padding-left:12px;padding-right:10px}.nrs small{flex:none;width:52px;margin:0;font-size:13.5px}.nr{flex:0 1 44px;min-width:0;height:auto;aspect-ratio:1;padding:0}.nr.on{width:44px}
+.yb{margin:4px 0 18px}.yb .row{border:0}.yb u{display:block;height:8px;border-radius:4px;background:var(--up);text-decoration:none}.yb i{display:block;height:100%;border-radius:4px;background:var(--mango)}.yb p{font-size:14.5px;margin-top:8px}

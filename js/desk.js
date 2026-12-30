@@ -28,7 +28,7 @@ window.DeskViews = k => {
       <div class="sum"><span class="n">${C.num(sum)}</span><span>${C.plural(sum, 'pompka', 'pompki', 'pompek')}${days ? ` w ${days} ${days === 1 ? 'dniu' : 'dniach'}, średnio ${Math.round(sum / days)}` : ''}${prev ? `<br><span class="dim">O ${C.num(Math.abs(diff))} ${diff >= 0 ? 'więcej' : 'mniej'} niż miesiąc wcześniej</span>` : ''}</span></div></div>
       <div><section class="d-day"><h2>${C.fmtDay(sel, true)}</h2><p class="dim">${C.DNI[C.weekday(sel)]}, razem ${C.pompki(D[sel] || 0)}</p>${chips(sel)}${fan() || sel > t ? '' : entry('day', sel, 'Dopisz pompki do tego dnia')}</section>
       <section><h2>Tydzień ${C.fmtWeek(w)}<span class="n r">${C.num(ws)}</span></h2>${bars(weekList(w).map(x => ({ ...x, now: x.d === sel })), g, 'wk')}</section>
-      <section><h2>Rok ${y}<span class="n r">${C.num(ys)}</span></h2>${bars(year, 1, 'yr')}</section></div></div>`;
+      <section><h2>Rok ${y}<span class="n r">${C.num(ys)}</span></h2>${String(y) === k.today().slice(0, 4) ? k.yearBar(+y, ys) : ''}${bars(year, 1, 'yr')}</section></div></div>`;
     },
     rekordy() {
       const D = k.D(), t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), next = (Math.floor(yr / 500) + 1) * 500, ls = C.longestStreak(D), best = C.ranking(D, 'day')[0];
