@@ -251,7 +251,7 @@ sheet.addEventListener('change', async e => {
   if (rk) { const i = sheet.querySelector(`[data-t=${rk}]`), on = sheet.querySelector(`[data-r=${rk}]`).checked; i.disabled = !on; S.cfg[rk] = on ? i.value || (rk === 'r1' ? '14:00' : '20:00') : null; S.meta.profDirty = true; save(); render(); Cloud.sync(); }
   if (t.id === 'sound') { S.cfg.sound = t.checked; save(); }
   if (t.classList.contains('sw')) sfx(t.checked ? 'on' : 'off', S.cfg.sound || t.id === 'sound');
-  if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; if (pushState && pushState !== 'on') toast(PUSH[pushState] || PUSH.error); }
+  if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; S.meta.noPush = !t.checked && !pushState; save(); if (pushState && pushState !== 'on') toast(PUSH[pushState] || PUSH.error); }
 });
 
 /* --- licznik na żywo: telefon na podłodze, nos albo palec dotyka ekranu --- */
@@ -282,7 +282,7 @@ const ACT = {
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.achievements(D).filter(a => a.date).length; p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.achievements(D).filter(a => a.date).length - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
-  pushon: async () => { try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
+  pushon: async () => { S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
   wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
   swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); location.hash = fan() ? 'kibic' : 'dzis'; render(); },
@@ -315,6 +315,13 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 if (!PC()) try { screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 
+let healed = '';
+/** Raz na otwarcie i konto; kto sam wyłączył powiadomienia, temu ich nie włączamy. */
+function heal() {
+  const u = Cloud.user()?.id || ''; if (!u || healed === u || S.meta.noPush) return; healed = u;
+  Cloud.pushHeal().then(r => { if (r !== pushState) { pushState = r === 'on' ? 'on' : ''; if (!sheet.open && !L.open) render(); } }).catch(() => { healed = ''; });
+}
+
 /* --- start --- */
 const q = new URLSearchParams(location.search);
 function reactTo(id, k) { const e = S.events.find(x => x.id === id); if (e && k && fan()) ACT.react({ id, k }); return !!e; }
@@ -326,13 +333,13 @@ const askLogin = () => open('Zaloguj się', `<p style="margin-bottom:12px">Masz 
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
-  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { catchUp(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
+  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { heal(); catchUp(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => { if (S.join && Cloud.enabled) setTimeout(() => { if (!Cloud.user()) askLogin(); }, 1500); });
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
   const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { if (!healed) pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = e.data.hash || 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});

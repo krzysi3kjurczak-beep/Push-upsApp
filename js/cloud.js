@@ -117,12 +117,24 @@
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, x => x.charCodeAt(0)) });
     must(await sb.rpc('pompki_save_push', { p_sub: sub.toJSON() })); return 'on';
   }
+  /** Przy każdym starcie: zgoda jest, więc serwer ma znać aktualny adres tego telefonu. Nieznany = unieważniony, bierzemy nowy. */
+  async function pushHeal() {
+    if (!sb || !user || !('serviceWorker' in navigator && 'PushManager' in window) || Notification.permission !== 'granted') return '';
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) {
+      const r = await sb.rpc('pompki_push_ok', { p_endpoint: sub.endpoint });
+      if (r.error) return pushOn(); // baza bez tej funkcji: zapisujemy adres, który telefon ma teraz
+      if (r.data) return 'on';
+      await sub.unsubscribe().catch(() => {});
+    }
+    return pushOn();
+  }
   async function pushOff() {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     if (sub) { await sb.rpc('pompki_drop_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
   }
   window.Cloud = {
-    init, sync, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
+    init, sync, pushHeal, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
     google: () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
     email: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },
     // zakres „local”: wylogowuje tylko tę przeglądarkę
