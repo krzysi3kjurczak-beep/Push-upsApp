@@ -7,7 +7,7 @@ Licznik pompek na telefon (PWA, czysty HTML/CSS/JS). Bliźniak aplikacji badmint
 
 ## Chmura
 Włączona 30.12.2026: tabele z `supabase/pompki.sql` i funkcja `pompki-push` (weryfikacja JWT wyłączona celowo, funkcja sama sprawdza logowanie) są wdrożone, klucze VAPID wspólne z badmintonem.
-Do kliknięcia w panelu Supabase: Authentication, URL Configuration, Redirect URLs: `https://krzysi3kjurczak-beep.github.io/pompki/`.
+Do kliknięcia w panelu Supabase: Authentication, URL Configuration, Redirect URLs: `https://krzysi3kjurczak-beep.github.io/Push-upsApp/`.
 
 ## Uwaga
 Adres github.io jest wspólny z badmintonem: logowanie też jest wspólne, a aktualizacja badmintona czyści pamięć podręczną Pompek (odtwarzają ją same przy starcie z internetem). Danych to nie dotyczy.
