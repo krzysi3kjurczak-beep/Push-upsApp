@@ -115,3 +115,5 @@ details{border-bottom:1px solid var(--up)}summary{display:flex;justify-content:s
 .iapp{display:flex;gap:14px;align-items:center}.iapp img{border-radius:15px;flex:none}.iapp p{margin:0;line-height:1.4}.how{list-style:none;counter-reset:h;margin:16px 0 0;padding:0;display:grid;gap:10px}.how li{counter-increment:h;position:relative;padding:12px 14px 12px 52px;background:var(--bg);border-radius:12px;line-height:1.35}.how li::before{content:counter(h);position:absolute;left:14px;top:11px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--mango);color:#1c1326;font-weight:700;font-size:15px}
 .ibox .gf{text-align:center}.ibox .gf .gift{width:76px;height:76px}#irew{height:96px;font:500 17px/1.4 Barlow,BarlowX,sans-serif}
 .gf .gift{color:var(--pink)}
+/* napis stoi pod ikoną, przyciski równo z tekstem; na wąskim telefonie maleją, ale zostają okrągłe */
+.nrs{padding-left:12px;padding-right:10px}.nrs small{flex:none;width:52px;margin:0;font-size:13.5px}.nr{flex:0 1 44px;min-width:0;height:auto;aspect-ratio:1;padding:0}.nr.on{width:44px}
