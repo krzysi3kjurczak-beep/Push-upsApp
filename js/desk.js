@@ -32,11 +32,11 @@ window.DeskViews = k => {
     },
     rekordy() {
       const D = k.D(), t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), next = (Math.floor(yr / 500) + 1) * 500, ls = C.longestStreak(D), best = C.ranking(D, 'day')[0];
-      const nm = { day: x => C.fmtDay(x, true), week: x => C.fmtWeek(x), month: C.fmtMonth }, ach = C.achievements(D).sort((a, b) => !a.date - !b.date || (a.date && b.date ? (a.date < b.date ? 1 : -1) : b.now / b.n - a.now / a.n));
+      const nm = { day: x => C.fmtDay(x, true), week: x => C.fmtWeek(x), month: C.fmtMonth };
       const col = (kind, title) => { const r = C.ranking(D, kind); return `<section><h2>${title}</h2>${r.length ? `<ol>${r.slice(0, 7).map(x => `<li><button data-a="goto" data-k="${kind}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${nm[kind](x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Czeka na pierwsze pompki.</p>'}</section>`; };
       return `<div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div><div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(C.sumRange(D, '0', '9'))}</span>łącznie</div></div>
       <div class="d-rank">${col('day', 'Najlepsze dni')}${col('week', 'Najlepsze tygodnie')}${col('month', 'Najlepsze miesiące')}</div>
-      <section><h2>Osiągnięcia</h2><div class="d-ach">${ach.map(k.achItem).join('')}</div></section>`;
+      <section><h2>Osiągnięcia</h2><div class="d-rank"><div><h3>Miesięczne</h3>${k.achPanel('month')}</div><div><h3>Roczne</h3>${k.achPanel('year')}</div><div><h3>Na zawsze</h3>${k.achPanel('all')}</div></div></section>`;
     },
     kibic: () => k.V.kibic(),
   };

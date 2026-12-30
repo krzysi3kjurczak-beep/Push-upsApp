@@ -39,7 +39,7 @@ function add(reps, day = today(), quiet) {
     clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
   const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); buzz(35);
-  const got = C.earned(D, day, was, today());
+  const got = C.earned(D, day, was);
   if (got.length) { medal(got); if (!quiet) snd('record'); quiet = true; }
   if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
   toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set');
@@ -154,9 +154,23 @@ const streakTxt = (st, n) => !st ? 'Zacznij nową serię dni' : n && st === 1 ? 
 const liveBtn = () => PC() ? '<button class="btn wide off" data-a="live" aria-disabled="true">Licz na żywo</button>' : '<button class="btn go wide" data-a="live">Licz na żywo</button>';
 function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal; return `<div class="cal ${cls}">${C.DNI_S.map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(C.weekday(m + '-01'))}${Array.from({ length: C.monthDays(m) }, (_, i) => { const d = `${m}-${C.pad(i + 1)}`, v = D[d] || 0; return `<button data-a="day" data-d="${d}" class="${v ? v >= g ? 'l3' : v >= g / 2 ? 'l2' : 'l1' : ''} ${d === t ? 'now' : ''} ${d === pick ? 'pick' : ''}" ${d > t ? 'disabled' : ''} aria-label="${C.fmtDay(d)}: ${C.pompki(v)}">${`<i>${i + 1}</i>`}${v ? `<b>${v}</b>` : ''}</button>`; }).join('')}</div>`; }
 const MEDAL = '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>';
-const achItem = a => `<div class="ach ${a.date ? '' : 'no'}"><svg viewBox="0 0 24 24">${a.date ? MEDAL : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><div class="at"><b>${a.name}</b>${a.date ? '' : `<span>${C.num(a.now)} z ${C.num(a.n)}</span>`}</div><div class="dim">${a.desc}${a.date ? ', ' + C.fmtDay(a.date, true) : ''}</div>${a.date ? '' : `<div class="bar" role="progressbar" aria-label="${a.name}" aria-valuenow="${a.now}" aria-valuemax="${a.n}"><i style="width:${a.now / a.n * 100}%"></i></div>`}</div></div>`;
+const disc = (t, n) => `<i class="t${t}" title="${C.LV[t]}">${n}</i>`;
+/** Jedno osiągnięcie: medal w kolorze poziomu, postęp do następnego i licznik zdobyć (cnt = [0, brązy, srebra, złota, diamenty]). */
+const achItem = (a, cnt, lbl) => `<div class="ach t${a.tier}"><svg viewBox="0 0 24 24">${a.tier ? MEDAL : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><div class="at"><b>${a.name}</b>${a.next ? `<span>${C.num(a.v)} z ${C.num(a.next)}</span>` : `<span>${C.num(a.v)}</span>`}</div>
+  <div class="dim">${a.tier ? `<strong>${C.cap(C.LV[a.tier])}</strong> od ${C.fmtDay(a.date, a.per === 'all')}${a.next ? `. Do ${['', 'brązu', 'srebra', 'złota', 'diamentu'][a.tier + 1]} jeszcze ${C.num(a.next - a.v)}` : '. Najwyższy poziom'}` : C.cap(a.desc(a.next))}</div>
+  ${a.next ? `<div class="bar" role="progressbar" aria-label="${a.name}" aria-valuenow="${a.v}" aria-valuemax="${a.next}"><i style="width:${Math.min(100, a.v / a.next * 100)}%"></i></div>` : ''}
+  ${cnt?.some(Boolean) ? `<div class="cnt">${lbl} ${[4, 3, 2, 1].filter(t => cnt[t]).map(t => disc(t, cnt[t])).join('')}</div>` : ''}</div></div>`;
+let aPer = 'month', aKey = { month: today().slice(0, 7), year: today().slice(0, 4), all: '' };
+/** Lista osiągnięć tury ze strzałkami do poprzednich; ten sam klocek na telefonie i komputerze. */
+function achPanel(per) {
+  const k = aKey[per], now = per === 'month' ? today().slice(0, 7) : today().slice(0, 4), y = k.slice(0, 4), cnt = per === 'month' ? C.tally(D, per, y) : per === 'year' && new Set(Object.keys(D).map(d => d.slice(0, 4))).size > 1 ? C.tally(D, per) : null;
+  const left = per === 'month' ? C.monthDays(k) - +today().slice(8) + 1 : Math.round((Date.UTC(+now + 1, 0, 1) - Date.parse(today())) / 864e5);
+  return (per === 'all' ? '<p class="dim ah">Nigdy się nie zerują.</p>' : `<div class="step"><button class="ico" data-a="astep" data-k="${per}" data-n="-1" aria-label="Wcześniej">${LEFT}</button><h1>${per === 'month' ? C.fmtMonth(k) : k}</h1><button class="ico" data-a="astep" data-k="${per}" data-n="1" aria-label="Później" ${k >= now ? 'disabled' : ''}>${RIGHT}</button></div>
+    <p class="dim ah">${k === now ? `Nowa tura za ${C.dni(left)}` : 'Zakończona tura'}</p>`) + C.badges(D, per, k).map(b => achItem(b, cnt?.[b.id], per === 'month' ? `W ${y}:` : 'Przez lata:')).join('');
+}
 function medal(l) {
-  open(l.length > 1 ? 'Nowe osiągnięcia' : 'Nowe osiągnięcie', `<div class="medal"><svg viewBox="0 0 24 24">${MEDAL}</svg>${l.map(a => `<b>${a.name}</b><p>${a.desc}</p>`).join('')}</div><button class="btn go wide" data-a="close" id="ok">Super</button>`); $('#ok').focus();
+  const top = Math.max(...l.map(x => x.tier)), ord = n => n > 1 ? ` To już ${n}. raz w tym roku.` : '';
+  open(l.length > 1 ? 'Nowe osiągnięcia' : 'Nowe osiągnięcie', `<div class="medal t${top}"><svg viewBox="0 0 24 24">${MEDAL}</svg>${l.map(x => `<b>${x.name}: ${C.LV[x.tier]}</b><p>${C.cap(x.text)}.${ord(x.times)}</p>`).join('')}</div><button class="btn go wide" data-a="close" id="ok">Super</button>`); $('#ok').focus();
 }
 const V = {
   dzis() {
@@ -188,12 +202,12 @@ const V = {
   },
   rekordy() {
     const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], next = (Math.floor(yr / 500) + 1) * 500;
-    const name = { day: k => C.fmtDay(k, true), week: k => C.fmtWeek(k) + ' ' + C.addDays(k, 6).slice(0, 4), month: C.fmtMonth }[rank], ach = C.achievements(D).sort((a, b) => !a.date - !b.date || (a.date && b.date ? (a.date < b.date ? 1 : -1) : b.now / b.n - a.now / a.n));
+    const name = { day: k => C.fmtDay(k, true), week: k => C.fmtWeek(k) + ' ' + C.addDays(k, 6).slice(0, 4), month: C.fmtMonth }[rank];
     return `<h1>Rekordy</h1><div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div>
     <div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(all)}</span>łącznie</div></div>
     <div class="cols"><section><h2>Ranking</h2><div class="seg">${[['day', 'Dni'], ['week', 'Tygodnie'], ['month', 'Miesiące']].map(([k, l]) => `<button data-a="rank" data-k="${k}" aria-pressed="${rank === k}">${l}</button>`).join('')}</div>
     ${r.length ? `<ol>${r.slice(0, 10).map(x => `<li><button data-a="goto" data-k="${rank}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${name(x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Ranking ruszy od pierwszych zapisanych pompek.</p>'}</section>
-    <section><h2>Osiągnięcia</h2>${ach.map(achItem).join('')}</section></div>`;
+    <section id="ach"><h2>Osiągnięcia</h2><div class="seg">${[['month', 'Miesiąc'], ['year', 'Rok'], ['all', 'Zawsze']].map(([k, l]) => `<button data-a="aper" data-k="${k}" aria-pressed="${aPer === k}">${l}</button>`).join('')}</div>${achPanel(aPer)}</section></div>`;
   },
   kibic: () => `<div class="kib"><h1>Wiadomości</h1><p class="lead">Daj znać, że widzisz. ${esc(S.cfg.name)} dostanie Twoją reakcję.</p>${feed()}</div>`,
 };
@@ -326,10 +340,12 @@ const ACT = {
   save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: d => { const n = reps(); if (n < 1) return $('#reps').focus(); change(d.id, n); sheet.close(); }, del: d => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); },
   pm: d => { $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
   per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = sel = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; sel = Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() || (d.d === today().slice(0, 7) ? today() : at); render(); },
+  aper: d => { const y = scrollY; aPer = d.k; render(); scrollTo(0, y); },
+  astep: d => { const y = scrollY, k = d.k, n = k === 'month' ? C.addMonths(aKey[k], +d.n) : String(+aKey[k] + +d.n), max = k === 'month' ? today().slice(0, 7) : today().slice(0, 4); if (n <= max) aKey[k] = n; render(); scrollTo(0, y); },
   rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; nav('historia'); },
   react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
-  doimport: () => { const p = fresh(), n0 = C.achievements(D).filter(a => a.date).length; p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.achievements(D).filter(a => a.date).length - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
+  doimport: () => { const p = fresh(), n0 = C.medals(D); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.medals(D) - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   test: async () => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return toast('Najpierw włącz powiadomienia na tym urządzeniu.');
@@ -351,7 +367,7 @@ $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.chan
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (DESK) render(); });
 
 /* --- komputer --- */
-const DV = DeskViews({ PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, thanks, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);
@@ -390,7 +406,7 @@ Cloud.init({
 }).then(() => { if (S.join && Cloud.enabled) setTimeout(() => { if (!Cloud.user()) askLogin(); }, 1500); });
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
-  const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); if (!sheet.open && !L.open) render(); } }, 30000);
+  const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); aKey = { month: dayNow.slice(0, 7), year: dayNow.slice(0, 4), all: '' }; if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { if (!healed) pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => {
