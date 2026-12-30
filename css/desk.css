@@ -37,3 +37,4 @@
 /* kalendarz na komputerze: dzień zawsze w rogu, pompki na środku, żeby się nie zlewały */
 .desk .cal button{position:relative}.desk .cal i{position:absolute;left:7px;top:4px;font-size:12px;line-height:1.2;opacity:.85}.desk .cal.full i{left:10px;top:8px;font-size:15px}.desk .cal.mini b{font-size:18px;line-height:1;padding:8px 0 0 10px}.desk .cal.full b{font-size:27px;padding-top:8px}
 .desk .note{max-width:none}.desk .last{margin:6px 0 10px}
+.desk .cal.mini b{font-size:17px;margin-left:auto;padding:9px 7px 0 0}
