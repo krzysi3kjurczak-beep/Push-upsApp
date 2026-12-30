@@ -1,0 +1,19 @@
+// node test/core.test.js
+require('../js/core.js');
+const C = globalThis.Core, A = require('assert'), r = () => 0;
+const S = o => Object.entries(o).map(([day, reps]) => ({ day, reps }));
+A.equal(C.weekStart('2026-12-30'), '2026-12-28'); A.equal(C.addDays('2026-03-28', 2), '2026-03-30'); A.equal(C.addMonths('2026-12', 1), '2027-01');
+A.equal(C.pompki(1), '1 pompka'); A.equal(C.pompki(22), '22 pompki'); A.equal(C.pompki(12), '12 pompek'); A.equal(C.pompki(60), '60 pompek');
+A.deepEqual(C.byDay([{ day: 'a', reps: 5 }, { day: 'a', reps: 7 }, { day: 'a', reps: 9, del: true }]), { a: 12 });
+const d = { '2026-12-26': 20, '2026-12-27': 20, '2026-12-28': 20, '2026-12-29': 20 };
+A.equal(C.streak(d, '2026-12-30'), 4); A.equal(C.streak(d, '2026-12-31'), 0);
+const msg = (after, before, extra = {}) => C.message({ days: { ...d, '2026-12-30': after }, day: '2026-12-30', before, after, goal: 60, name: 'Krzysztof', rnd: r, ...extra });
+A.equal(msg(10, 0).kind, 'streak'); A.equal(msg(10, 0, { on: { streak: false } }).kind, 'start');
+A.equal(msg(60, 0).kind, 'record'); A.ok(/cel/i.test(msg(60, 0).body)); A.equal(msg(60, 50).kind, 'goal'); A.equal(msg(80, 60).kind, 'more');
+A.equal(msg(30, 21), null); A.equal(msg(20, 30), null);
+A.equal(C.message({ days: { '2026-01-01': 490, '2026-01-05': 20 }, day: '2026-01-05', before: 0, after: 20, goal: 60, name: 'K', rnd: r }).kind, 'total');
+const p = C.parseImport('data\tilość pompek\n5 sty 2026\t40\n07.01.2026;60\n2026-01-08,20\n22 stycznia 2026 10\n3 maja 2026\t15\n31.02.2026 5\n');
+A.deepEqual(p.rows.map(x => x.day + ':' + x.reps), ['2026-01-05:40', '2026-01-07:60', '2026-01-08:20', '2026-01-22:10', '2026-05-03:15']); A.equal(p.bad.length, 1);
+A.deepEqual(C.ranking({ '2026-01-01': 5, '2026-01-02': 9, '2026-01-09': 9 }, 'day').map(x => x.place), [1, 1, 3]);
+A.equal(C.achievements({ '2026-01-01': 60 })[0].date, '2026-01-01');
+console.log('OK');

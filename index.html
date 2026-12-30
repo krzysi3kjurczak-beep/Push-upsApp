@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Pompki</title>
+<meta name="claude:search" content="Aplikacja do liczenia pompek: dzienny cel, licznik na żywo, historia w kalendarzu, rekordy i wiadomości dla kibica. Ciemna śliwka z kolorem mango. Push-up tracker, push-up counter.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1326">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+<div id="app">
+  <header class="top"><img src="icons/icon.svg" alt="" width="36" height="36"><b>Pompki</b><span id="net"></span><button class="ico" data-a="settings" aria-label="Ustawienia"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></header>
+  <main id="view"></main>
+  <nav id="nav" aria-label="Menu"></nav>
+</div>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<dialog id="sheet"></dialog>
+<dialog id="live"></dialog>
+<script src="js/config.js?v=1"></script>
+<script src="js/core.js?v=1"></script>
+<script src="js/cloud.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
