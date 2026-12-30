@@ -394,6 +394,11 @@ for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => 
   if (t === 'pointercancel' || Math.abs(d) <= 90) return unsw(a);
   a.style.transition = 'transform .18s'; a.style.transform = `translateX(${Math.sign(d) * 110}%)`; setTimeout(() => { if (d > 0) ACT.ntkeep({ id }); else { mark([id], true); paintNotes(); toast('Usunięto powiadomienie', '', null, 'keep', 2500); } }, 190);
 });
+// instrukcja po rozwinięciu podjeżdża tak, żeby było ją widać całą; zwinięcie działu zwija też ją
+sheet.addEventListener('toggle', e => {
+  const d = e.target; if (d.classList.contains('hw')) { if (d.open) requestAnimationFrame(() => { const a = d.getBoundingClientRect(), b = sheet.getBoundingClientRect(); sheet.scrollBy({ top: Math.min(a.bottom - b.bottom + 24, a.top - b.top - 12), behavior: 'smooth' }); }); }
+  else if (!d.open) d.querySelectorAll('.hw[open]').forEach(x => { x.open = false; });
+}, true);
 sheet.addEventListener('close', () => { if (sheet.dataset.k === 'notes') { mark(inbox().filter(n => !n.read).map(n => n.id)); render(); } sheet.dataset.k = ''; if (S.meta.profDirty) Cloud.sync(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
 const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
@@ -416,9 +421,9 @@ const testBtn = () => Cloud.user() ? '<button class="btn wide" data-a="test" sty
 const stSound = () => { const n = SND.filter(x => sOn(x[0])).length; return !S.cfg.sound || !n ? 'Dźwięki wyłączone' : n === SND.length ? 'Wszystkie włączone' : SND.filter(x => sOn(x[0])).map(x => x[1]).join(', '); };
 const stFan = () => { const n = ON.filter(([k]) => S.cfg.on[k] !== false).length; return n === ON.length ? 'O wszystkim' : n ? `${n} z ${ON.length} rodzajów` : 'Wyłączone'; };
 /** Dźwięk do ustawienia w telefonie: strona nie może go nadać sama, więc trzymamy plik do pobrania i krótką instrukcję. */
-const SYS = 'sounds/pompki-powiadomienie.mp3';
-const sysSound = `<div class="row"><span>Dźwięk powiadomienia<small>Do ustawienia w telefonie, gra przy zamkniętej aplikacji</small></span><button class="ico" data-a="sysplay" aria-label="Posłuchaj dźwięku powiadomienia"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z"/></svg></button><a class="ico" href="${SYS}" download="Pompki powiadomienie.mp3" data-a="sysdl" aria-label="Pobierz dźwięk powiadomienia"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></a></div>
-  <details class="hw"><summary>Jak ustawić go w telefonie</summary><ol class="how"><li>Pobierz dźwięk strzałką powyżej</li><li>Przytrzymaj ikonę <b>Pompki</b> na ekranie telefonu i wybierz <b>Informacje o aplikacji</b></li><li>Wejdź w <b>Powiadomienia</b>, dotknij rodzaju powiadomień, potem <b>Dźwięk</b></li><li>Wybierz plik <b>Pompki powiadomienie</b>. Szukaj go w „Moje dźwięki”, „Na urządzeniu” albo przez plus</li></ol><p class="dim">Nazwy mogą się trochę różnić zależnie od telefonu. Nie widać pliku? Przenieś go w aplikacji Pliki z „Pobrane” do folderu „Notifications”.</p></details>`;
+const SYS = 'sounds/pompki-powiadomienie.mp3?v=29';
+const sysSound = `<div class="row"><span>Dźwięk powiadomienia<small>Do ustawienia w telefonie, gra przy zamkniętej aplikacji</small></span><button class="ico" data-a="sysplay" aria-label="Posłuchaj dźwięku powiadomienia"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z"/></svg></button><button class="ico dl" data-a="sysdl" aria-label="Pobierz dźwięk powiadomienia"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></button></div>
+  <details class="hw"><summary>Jak ustawić go w telefonie</summary><ol class="how"><li>Pobierz dźwięk strzałką powyżej, najlepiej do folderu <b>Notifications</b></li><li>Przytrzymaj ikonę <b>Pompki</b> na ekranie telefonu i wybierz <b>Informacje o aplikacji</b></li><li>Wejdź w <b>Powiadomienia</b>, dotknij rodzaju powiadomień, potem <b>Dźwięk</b></li><li>Wybierz plik <b>Pompki powiadomienie</b>. Szukaj go w „Moje dźwięki”, „Na urządzeniu” albo przez plus</li></ol><p class="dim">Nazwy mogą się trochę różnić zależnie od telefonu. Nie widać pliku? Przenieś go w aplikacji Pliki do folderu „Notifications”.</p></details>`;
 function settings() {
   const u = Cloud.user(), c = S.cfg;
   const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>` : login();
@@ -429,7 +434,7 @@ function settings() {
   ${fan() || (Cloud.enabled && !u) ? `<section><h2>Konto</h2>${account}</section>` : grp('acc', 'Konto', u ? esc(u.email) : 'Tylko ten telefon', account)}
   ${u ? `<button class="lnk" data-a="arch"><span>Archiwum powiadomień<small>${kept().length ? C.num(kept().length) + ' ' + C.plural(kept().length, 'zachowane', 'zachowane', 'zachowanych') : 'Pusto'}</small></span>${RIGHT}</button>` : ''}
   ${fan() ? '' : grp('data', 'Dane', 'Wklejanie z arkusza i kopia', `<div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}</div>`)}
-  ${grp('sound', 'Dźwięki i wibracje', stSound(), `<label class="row"><b>Wszystkie dźwięki</b><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label><div class="subs ${c.sound ? '' : 'dimmed'}" data-m="sound">${SND.map(([k, l, x]) => `<label class="row"><span>${l}<small>${x}</small></span><input type="checkbox" class="sw" data-snd="${k}" ${sOn(k) ? 'checked' : ''}></label>`).join('')}</div>${navigator.vibrate && !PC() ? `<label class="row"><span>Wibracje</span><input type="checkbox" class="sw" id="vib" ${c.vib !== false ? 'checked' : ''}></label>` : ''}${sysSound}<p class="dim" style="font-size:13.5px;padding-top:8px">Stęknięcia: „Effort Sounds (Male)”, VoiceBosch, CC BY-SA 4.0</p>`)}
+  ${grp('sound', 'Dźwięki i wibracje', stSound(), `<label class="row"><b>Wszystkie dźwięki</b><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label><div class="subs ${c.sound ? '' : 'dimmed'}" data-m="sound">${SND.map(([k, l, x]) => `<label class="row"><span>${l}<small>${x}</small></span><input type="checkbox" class="sw" data-snd="${k}" ${sOn(k) ? 'checked' : ''}></label>`).join('')}</div>${navigator.vibrate && !PC() ? `<label class="row"><span>Wibracje</span><input type="checkbox" class="sw" id="vib" ${c.vib !== false ? 'checked' : ''}></label>` : ''}${sysSound}`)}
   ${installEv && !DESK ? '<button class="btn go wide" data-a="install" style="margin-top:16px">Zainstaluj na telefonie</button>' : ''}</div>`);
 }
 const sent = () => open('Wysłane wiadomości', feed().replaceAll('class="msg"', 'class="msg up"'));
@@ -518,7 +523,13 @@ const ACT = {
   yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   logo: () => { logoReps(); if (tab !== 'dzis') nav('dzis'); scrollTo({ top: 0, behavior: 'smooth' }); },
-  sysplay: () => { const a = window.sysA ||= new Audio(SYS); a.currentTime = 0; a.play().catch(() => toast('Nie udało się odtworzyć. Spróbuj z internetem.')); }, sysdl: () => toast('Pobrano. Znajdziesz go w folderze Pobrane', '', null, 'dl', 4000),
+  sysplay: () => { const a = window.sysA ||= new Audio(SYS); a.currentTime = 0; a.play().catch(() => toast('Nie udało się odtworzyć. Spróbuj z internetem.')); }, sysdl: async () => { // okno „gdzie zapisać”, jak w badmintonie; bez niego albo po błędzie zwykłe pobranie
+    let f; if (window.showSaveFilePicker) try {
+      f = await window.showSaveFilePicker({ suggestedName: 'Pompki powiadomienie.mp3', types: [{ description: 'Dźwięk MP3', accept: { 'audio/mpeg': ['.mp3'] } }] });
+      const b = await (await fetch(SYS)).blob(), w = await f.createWritable(); await w.write(b); await w.close(); return toast('Dźwięk zapisany', '', null, 'dl', 3000);
+    } catch (e) { if (e?.name === 'AbortError' && !f) return; }
+    const a = document.createElement('a'); a.href = SYS; a.download = 'Pompki powiadomienie.mp3'; a.click(); toast('Pobrano. Znajdziesz go w folderze Pobrane', '', null, 'dl', 4000);
+  },
   test: async () => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return toast('Najpierw włącz powiadomienia na tym urządzeniu.');
     (await navigator.serviceWorker.ready).active.postMessage('test'); toast('Przyjdzie za 6 sekund. Możesz zablokować ekran.');

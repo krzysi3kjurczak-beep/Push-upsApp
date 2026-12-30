@@ -24,4 +24,4 @@ Pobieranie: jedna funkcja `pompki_pull` (`supabase/pull.sql`) oddaje tylko zmian
 
 Archiwum powiadomień: `supabase/archive.sql`, znacznik `arch` w `pompki_notes`.
 
-Dźwięk powiadomienia do pobrania: `sounds/pompki-powiadomienie.mp3` (wdech, wydech i akord C G D E). Wydech: AdrianoAnjos i Nuclearoid (freesound, CC0), instrumenty: VSCO 2 Community Edition (CC0).
+Dźwięk powiadomienia do pobrania: `sounds/pompki-powiadomienie.mp3` (akord C G D E). Instrumenty: VSCO 2 Community Edition (CC0).
