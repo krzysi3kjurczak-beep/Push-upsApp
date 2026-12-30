@@ -110,6 +110,18 @@ function figure(p) {
   return `<g style="fill:#fff8ee"><circle cx="${(sh[0] + dir[0] * 36).toFixed(1)}" cy="${(sh[1] + dir[1] * 36 - 5).toFixed(1)}" r="18"/><path d="M${on(1.03, -13)}C${on(1.1, -4)} ${on(1.06, 14)} ${on(.96, 15)}C${on(.8, 15)} ${on(.66, 9)} ${on(.55, 12)}L${on(0, 6)}L${on(0, -5)}L${on(.5, -12)}C${on(.7, -13)} ${on(.9, -17)} ${on(1.03, -13)}Z"/></g><g style="stroke:#fff8ee;fill:none"><path style="stroke:#1c1326;stroke-width:22" d="M${f(sh)}L${f(el)}L${f(H)}"/><path style="stroke:#fff8ee;stroke-width:15" d="M${f(sh)}L${f(el)}L${f(H)}h13"/><path style="stroke:#fff8ee;stroke-width:12" d="M${f(F)}l5 9"/></g>`;
 }
 let raf = 0;
+/* --- ludzik w logo robi trzy pompki: przy otwarciu aplikacji i po dotknięciu, jak lotka w badmintonie --- */
+let logoBusy = false;
+function logoPose(p) {
+  const g = $('#lg'); if (!g) return; const [body, arm] = g.children, F = [104, 306], H = [350, 304], a = 17 * p * Math.PI / 180, dx = 234, dy = -124; // tułów obraca się wokół stóp, dłonie stoją
+  const S = [F[0] + dx * Math.cos(a) - dy * Math.sin(a), F[1] + dx * Math.sin(a) + dy * Math.cos(a)], vx = H[0] - S[0], vy = H[1] - S[1], q = Math.hypot(vx, vy), u = 63.2, l = 64.6, t = (u * u - l * l + q * q) / (2 * q), k = Math.sqrt(Math.max(0, u * u - t * t));
+  body.setAttribute('transform', `rotate(${(17 * p).toFixed(2)} ${F})`); arm.setAttribute('d', `M${S.map(v => v.toFixed(1))}L${(S[0] + vx / q * t - vy / q * k).toFixed(1)} ${(S[1] + vy / q * t + vx / q * k).toFixed(1)}L${H}`);
+}
+function logoReps(n = 3, ms = 560) {
+  if (logoBusy || matchMedia('(prefers-reduced-motion: reduce)').matches) return; logoBusy = true; let t0 = 0;
+  const step = t => { t0 ||= t; const x = (t - t0) / ms; logoPose(x < n ? (1 - Math.cos(2 * Math.PI * (x % 1))) / 2 : 0); if (x < n) requestAnimationFrame(step); else logoBusy = false; };
+  requestAnimationFrame(step);
+}
 function anim(n) {
   const g = $('#fig'); if (!g || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   cancelAnimationFrame(raf); const t0 = performance.now(), T = 620;
@@ -505,6 +517,7 @@ const ACT = {
   rinfo: d => { const e = S.events.find(x => x.id === d.id); if (!e?.react) return; const n = (S.notes || []).find(x => x.kind === 'react' && x.ev === e.id); floatUp(e.react); snd(fan() ? 'react' : 'love'); toast(`${fan() ? 'Twoja reakcja' : S.cfg.fan + ' przesyła'}: ${REL[e.react]} ${RE[e.react]}${n ? `, ${C.ymd(new Date(n.at)) === e.day ? '' : C.fmtDay(C.ymd(new Date(n.at))) + ' '}o ${hour(n.at)}` : ''}`, '', null, 'react', 3000); },
   yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
+  logo: () => { logoReps(); if (tab !== 'dzis') nav('dzis'); scrollTo({ top: 0, behavior: 'smooth' }); },
   sysplay: () => { const a = window.sysA ||= new Audio(SYS); a.currentTime = 0; a.play().catch(() => toast('Nie udało się odtworzyć. Spróbuj z internetem.')); }, sysdl: () => toast('Pobrano. Znajdziesz go w folderze Pobrane', '', null, 'dl', 4000),
   test: async () => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return toast('Najpierw włącz powiadomienia na tym urządzeniu.');
@@ -557,6 +570,7 @@ function reactTo(id, k) { const e = S.events.find(x => x.id === id); if (e && k 
 if (q.get('kibic') && !(fan() && S.meta.code === q.get('kibic'))) { S.join = q.get('kibic'); intro = { ...(intro?.end ? {} : intro), code: S.join, by: (q.get('od') || '').slice(0, 30) }; try { localStorage.setItem(IK, JSON.stringify(intro)); } catch (_) {} } // link od właściciela czeka na zalogowanie
 let wantReact = q.get('react') ? [q.get('event'), q.get('react')] : null;
 if (q.size && !DEMO && !q.has('code')) history.replaceState(null, '', location.pathname + location.hash);
+setTimeout(logoReps, 500);
 save(); flush(); route(); back();
 paintIntro();
 Cloud.init({
