@@ -1,4 +1,4 @@
-const V = 35, CACHE = 'pompki-v' + V;
+const V = 37, CACHE = 'pompki-v' + V;
 const ASSETS = ['./', './index.html', `./css/app.css?v=${V}`, `./css/desk.css?v=${V}`, ...['config', 'core', 'sound-data', 'sounds', 'cloud', 'desk', 'app'].map(f => `./js/${f}.js?v=${V}`), './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png', './icons/icon.svg', './sounds/pompki-powiadomienie.mp3?v=29',
   ...[500, 600, 700].flatMap(w => [`./fonts/barlow-latin-${w}.woff2`, `./fonts/barlow-latin-ext-${w}.woff2`]), './fonts/cascadia-mono-600.woff2'];
@@ -20,12 +20,14 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
 });
 
+const WRITE = { action: 'napisz', type: 'text', title: '✏️ Napisz', placeholder: 'Kilka słów od Ciebie' };
 const show = (p, silent) => {
   const d = p.data || {};
   return self.registration.showNotification(p.title || 'Pompki', { body: p.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: d.tag || 'pompki', data: d,
     // renotify: nowe powiadomienie w miejscu starego też dzwoni; silent false = zwykły dźwięk systemu
     renotify: !silent, silent, ...(silent ? {} : { vibrate: [200, 100, 200] }),
-    actions: d.go === 'dzis' ? [{ action: 'licz', title: '💪 Liczę teraz' }] : d.react ? [{ action: 'heart', title: '❤️ Serduszko' }, { action: 'clap', title: '👏 Brawa' }] : [] });
+    // „Napisz” to pole tekstowe w samym powiadomieniu (Chrome na Androidzie); gdzie go nie ma, otwiera okienko w aplikacji
+    actions: d.go === 'panel' ? [WRITE] : d.go === 'dzis' ? [{ action: 'licz', title: '💪 Liczę teraz' }] : d.react ? [{ action: 'heart', title: '❤️ Serduszko' }, WRITE] : [] });
 };
 /** Widoczna aplikacja sama pokazuje dymek i dzwoni; gdy nie może (dźwięki wyłączone albo jeszcze zablokowane), dzwoni system. */
 const inApp = (w, p) => new Promise(ok => {
@@ -43,11 +45,12 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const id = e.notification.data?.eventId, react = ['heart', 'clap'].includes(e.action) ? e.action : '';
-  const hash = e.action === 'licz' ? 'licz' : e.notification.data?.go || 'notif';
-  const url = new URL('./' + (id && react ? `?event=${id}&react=${react}` : '') + '#' + hash, self.location).href;
+  const text = e.action === 'napisz' ? (e.reply || '').trim().slice(0, 200) : '';
+  const hash = e.action === 'napisz' ? 'napisz' : e.action === 'licz' ? 'licz' : e.notification.data?.go || 'notif';
+  const url = new URL('./' + (id && react ? `?event=${id}&react=${react}` : '') + '#' + hash + (text ? '=' + encodeURIComponent(text) : ''), self.location).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
     const w = l.find(x => x.url.startsWith(self.registration.scope));
-    if (w) { w.postMessage({ type: 'open', id, react, hash, note: e.notification.data?.noteId }); return w.focus(); }
+    if (w) { w.postMessage({ type: 'open', id, react, hash, text, note: e.notification.data?.noteId }); return w.focus(); }
     return clients.openWindow(url);
   }));
 });

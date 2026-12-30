@@ -114,7 +114,7 @@
     const m = st.meta.mark, notes = new Map((st.notes || []).map(n => [n.id, n]));
     for (const x of r.n || []) if (x.x || m.del.includes(x.id)) notes.delete(x.id); else notes.set(x.id, { id: x.id, kind: x.kind, title: x.title, body: x.body || '', go: x.go, ev: x.ev || null, at: Date.parse(x.at), read: !m.un.includes(x.id) && (!!x.rd || m.read.includes(x.id)), un: !x.rd && !!notes.get(x.id)?.un, arch: m.on.includes(x.id) || !!x.a && !m.off.includes(x.id) });
     let c = 0; st.notes = [...notes.values()].sort((a, b) => b.at - a.at).filter(n => n.arch || ++c <= 60);
-    if (r.g) st.gift = r.g; if (r.gh) st.gh = r.gh; if (fan) st.meta.fr = r.fr || null; if (!fan && r.f != null) st.meta.fans = r.f;
+    if (r.g) st.gift = r.g; if (r.gh) st.gh = r.gh; if (fan) { st.meta.fr = r.fr || null; st.meta.fc = r.fc; } if (!fan && r.f != null) st.meta.fans = r.f;
   }
 
   const here = () => location.origin + location.pathname;
@@ -147,7 +147,7 @@
   const setReward = async t => { const { error } = await sb.rpc('pompki_set_reward', { p_text: t }); if (!error) { await sync(); tell('sync'); } return error?.message || ''; };
   const openGift = async () => { const { data, error } = await sb.rpc('pompki_gift', { p_open: true }); if (!error) tell('sync'); return error ? null : data?.[0]; };
   window.Cloud = {
-    setReward, openGift, setChallenge: (s, n, t) => call('pompki_set_challenge', { p_start: s, p_days: n, p_text: t }), restart: () => call('pompki_ch_restart', {}), cheer: t => call('pompki_cheer', { p_text: t }), fanRemind: v => call('pompki_fan_remind', { p_at: v }),
+    setReward, openGift, setChallenge: (s, n, t) => call('pompki_set_challenge', { p_start: s, p_days: n, p_text: t }), restart: () => call('pompki_ch_restart', {}), cheer: t => call('pompki_cheer', { p_text: t }), fanCopy: v => call('pompki_fan_copy', { p_on: v }), fanRemind: v => call('pompki_fan_remind', { p_at: v }),
     init, sync, push, poke, pushHeal, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
     google: () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
     email: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },

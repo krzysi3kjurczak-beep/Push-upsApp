@@ -172,7 +172,7 @@ let reT = 0;
 function topReact() {
   const e = S.events[0], t = today(); if (e?.day !== t) return ''; const last = Math.max(0, ...S.sets.filter(s => !s.del && s.day === t).map(s => s.at || 0)), wait = 30000 - Math.abs(Date.now() - last);
   clearTimeout(reT); if (last > e.at && wait > 0) { reT = setTimeout(() => { if (!sheet.open) render(); }, wait + 200); return '<h2>Zareaguj</h2><p class="re xl soon">Nowa seria! Za chwilę możesz zareagować.</p>'; }
-  return `<h2>Zareaguj</h2>${reBar(e).replace('"re"', '"re xl"')}`;
+  return `<h2>Zareaguj</h2>${reBar(e).replace('"re"', '"re xl"')}${tab === 'panel' ? '' : `<button class="btn wide own" data-a="write">${PEN}Napisz coś od siebie</button>`}`;
 }
 /** Wiadomość z reakcją należy do serii zapisanej tuż przed nią; usunięta seria zabiera ikonkę ze sobą. */
 function reactOf(set) {
@@ -239,14 +239,22 @@ function chalSheet() {
 const CHEER = { no: ['Dasz radę, wierzę w Ciebie! 💪', 'Jedna seria i masz z głowy 😉', 'Prezent czeka, a ja razem z nim 🎁', 'Kto dziś zrobi pompki, ten dostanie buziaka 😘', 'Podłoga tęskni za Tobą 😄', 'Zrób dziesięć dla mnie ❤️', 'Popatrzę, jak ćwiczysz? 😏', 'Nie odpuszczaj, tak dobrze Ci idzie!'], yes: ['Jestem z Ciebie dumna ❤️', 'Widziałam! Robisz wrażenie 😍', 'Mój siłacz 💪', 'Tak trzymaj, nagroda coraz bliżej 🎁', 'Te ramiona to na mnie działają 😏', 'Jeszcze jedna seria? 😉'] };
 /** Cztery propozycje na dziś, inne każdego dnia i inne przed treningiem niż po nim. */
 const cheers = () => { const l = CHEER[D[today()] ? 'yes' : 'no'], k = Math.round(Date.parse(today()) / 864e5); return [0, 1, 2, 3].map(i => l[(k + i) % l.length]); };
+const cheerBox = (id, txt = '') => `<div class="chr">${cheers().map(x => `<button data-a="chset" data-f="${id}">${x}</button>`).join('')}</div><textarea id="${id}" class="cht" maxlength="200" placeholder="Albo napisz coś od siebie" aria-label="Wiadomość">${esc(txt)}</textarea><button class="btn go wide" data-a="cheer" data-f="${id}">Wyślij</button>`;
+/** Małe okienko „Napisz”: z ekranu, z dzwonka, z dymku i z powiadomienia systemowego. */
+function writeSheet(txt = '') { if (fan()) open(`Wiadomość do: ${esc(S.cfg.name)}`, cheerBox('wtxt', txt), 'write'); }
+/** Wysyła słowa zachęty; błąd zostawia tekst, żeby nie przepadł. */
+async function sendCheer(t) {
+  const m = await Cloud.cheer(t).catch(() => 'net'); if (m) { toast(/too_many/.test(m) ? 'Na dziś już dość wiadomości.' : 'Nie wysłano. Spróbuj z internetem.'); return false; }
+  snd('react'); floatUp('heart'); sentNote(`💌 ${S.cfg.fan} pisze`, t); return true;
+}
 function panel() {
   const t = today(), n = D[t] || 0, g = S.cfg.goal, me = esc(S.cfg.name), c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t, S.cfg.cd) : null, gf = S.gift, end = gf?.opened_at;
   const [ti, tx, btn] = !c ? ['Nie ma jeszcze wyzwania', 'Wyznacz, ile dni ma ćwiczyć, i schowaj nagrodę.', 'Wyznacz wyzwanie'] : end ? ['Nagroda odebrana!', `${me} ma to za sobą. Pora na kolejny cel.`, 'Wyznacz nowe wyzwanie'] : c.over ? ['Wyzwanie ukończone!', gf ? `Teraz ${me} może otworzyć nagrodę. Potem wyznaczysz kolejną.` : 'Wpisz nagrodę, żeby mógł ją otworzyć.', gf ? 'Zmień nagrodę' : 'Wpisz nagrodę']
     : c.lost ? ['Wyzwanie przerwane', `Zrobione dni: ${c.done}. Możesz dać mu nowy start.`, 'Wyznacz nowy start'] : c.wait ? [`Wyzwanie: ${C.dni(c.len)}`, `Start za ${C.dni(c.wait)}, ${C.fmtDay(c.start)}.`, gf ? 'Zmień dni albo nagrodę' : 'Schowaj nagrodę'] : [`Dzień ${c.nr} z ${c.len}`, `Zrobione dni: ${c.done}. Koniec ${C.fmtDay(c.end)}.`, gf ? 'Zmień dni albo nagrodę' : 'Schowaj nagrodę'];
   return `<h1>Twój panel</h1><div class="cols pcols"><div><button class="pst" data-a="tab" data-k="dzis"><span>${me} dzisiaj<small>${streakTxt(C.streak(D, t), n)}</small></span><b class="n">${n}</b><em>${n >= g ? 'cel zrobiony' : 'z ' + g}</em>${gbar(n, g)}</button>${topReact()}
     <section><h2>Wyzwanie i nagroda</h2><div class="pch"><div>${GIFT}<span><b>${ti}</b>${tx}</span></div>${c && !end && !c.lost && !c.wait ? gbar(c.done, c.len) : ''}${gf?.text ? `<p>${end ? 'Nagroda' : 'W prezencie'}: ${esc(gf.text)}</p>` : ''}<button class="btn go wide" data-a="chedit">${btn}</button></div></section>
-    <section><h2>Zmotywuj go</h2><div class="chr">${cheers().map(x => `<button data-a="chset">${x}</button>`).join('')}</div><textarea id="cheer" maxlength="200" placeholder="Albo napisz coś od siebie" aria-label="Wiadomość"></textarea><button class="btn go wide" data-a="cheer">Wyślij</button></section></div>
-    <div><section><h2>Przypomnienia dla Ciebie</h2><div class="row"><span id="lfr">Przypomnij mi, żeby go zmotywować<small>Gdy trwa wyzwanie, a on dziś jeszcze nie ćwiczył</small></span><input type="time" id="frt" value="${S.meta.fr || '18:00'}" aria-labelledby="lfr" ${S.meta.fr ? '' : 'disabled'}><input type="checkbox" class="sw" id="frs" aria-labelledby="lfr" ${S.meta.fr ? 'checked' : ''}></div></section>${goals3()}${past()}</div></div>`;
+    <section><h2>Zmotywuj go</h2>${cheerBox('cheer')}</section></div>
+    <div><section><h2>Przypomnienia dla Ciebie</h2><div class="row"><span id="lfr">Przypomnij mi, żeby go zmotywować<small>Gdy trwa wyzwanie, a on dziś jeszcze nie ćwiczył. O 21:00 drugi raz, jeśli dalej nic</small></span><input type="time" id="frt" value="${S.meta.fr || '18:00'}" aria-labelledby="lfr" ${S.meta.fr ? '' : 'disabled'}><input type="checkbox" class="sw" id="frs" aria-labelledby="lfr" ${S.meta.fr ? 'checked' : ''}></div><div class="row"><span id="lfc">Jego przypomnienia także do mnie<small>Gdy aplikacja przypomina mu o pompkach</small></span><input type="checkbox" class="sw" id="fcs" aria-labelledby="lfc" ${S.meta.fc === false ? '' : 'checked'}></div><p class="dim" style="padding-top:10px">Zawsze dostaniesz: podsumowanie tygodnia wyzwania, wiadomość o dniu przerwy i o końcu wyzwania.</p></section>${goals3()}${past()}</div></div>`;
 }
 /** Ustawianie wyzwania: długość i data końca to jedno, zmiana jednego przestawia drugie. Trwającego nie da się przesunąć, tylko skrócić albo wydłużyć. */
 function chEdit() {
@@ -294,7 +302,9 @@ let msel = null; // zaznaczanie wiadomości (Set id): przytrzymanie, potem dotyk
 function noteItem(n) {
   const m = n.title.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.*)$/u), e = fan() && n.ev ? S.events.find(x => x.id === n.ev) : null;
   const re = e && !msel ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
-  return `<article class="nt ${n.read ? 'read' : ''} ${msel?.has(n.id) ? 'sel' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"${msel && !n.arch ? ` aria-pressed="${msel.has(n.id)}"` : ''}><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : ''}</article>`;
+  // własny tekst to dodatek do reakcji; przy starych wiadomościach go nie ma
+  const own = fan() && !msel && !n.arch && Date.now() - n.at < 864e5 ? `<button class="nwr" data-a="write" data-n="${n.id}">${PEN}Napisz</button>` : '';
+  return `<article class="nt ${n.read ? 'read' : ''} ${own ? 'hw' : ''} ${msel?.has(n.id) ? 'sel' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"${msel && !n.arch ? ` aria-pressed="${msel.has(n.id)}"` : ''}><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${own}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : ''}</article>`;
 }
 const inbox = () => (S.notes || []).filter(n => !n.arch), kept = () => (S.notes || []).filter(n => n.arch);
 /** Archiwum: ten sam wiersz ze znacznikiem; „Wyczyść” go nie rusza, a na nowym telefonie wraca razem z resztą. */
@@ -368,6 +378,9 @@ function welcome() {
 /* „Co nowego”: po aktualizacji pokazuje się samo, raz na wydanie, a w ustawieniach jest zawsze.
    Przy każdej nowości dopisz wpis NA GÓRZE: v = numer wydania, ok = warunek, fan = co widzi kibic, own = co widzi ćwiczący. Brak listy dla roli = nic się jej nie pokazuje. */
 const NEWS = [
+  { v: 37, day: '2026-12-31', ok: () => S.meta.fc !== undefined || !fan(),
+    fan: me => [['✏️', 'Napisz coś od siebie', 'Pod reakcjami, przy wiadomościach pod dzwonkiem i w samym powiadomieniu na telefonie jest teraz „Napisz”.'], ['📊', 'Wiesz, jak idzie wyzwanie', `Co tydzień podsumowanie. Dowiesz się też, gdy ${me} zrobi dzień przerwy, gdy wyzwanie jest zagrożone i gdy się uda.`], ['⏰', 'Jego przypomnienia', 'Gdy aplikacja przypomina mu o pompkach, Ty też to wiesz. Wyłączysz to w panelu.']],
+    own: (me, who) => [['📊', 'Stan wyzwania', 'Co tydzień dostaniesz podsumowanie, a po dniu przerwy informację, ile masz zapasu.'], ['🚨', 'Ostrzeżenie o 21:00', 'Gdy dzień się kończy, a pompek zero i grozi Ci dzień przerwy albo koniec wyzwania.'], ['💌', `${who} widzi to samo`, 'Dostaje też Twoje przypomnienia i może od razu coś Ci napisać.']] },
   { v: 36, day: '2026-12-30', ok: () => !!S.cfg.cd,
     fan: me => [['❤️', 'Masz własny panel', 'Pierwsza zakładka na dole. Tam jest wszystko dla Ciebie.'], ['🎁', 'Ty ustawiasz wyzwanie', `Wybierasz liczbę dni albo datę końca i nagrodę. Gdy ${me} odbierze nagrodę, wyznaczasz następne wyzwanie.`], ['💌', 'Zmotywuj go', 'Dotknij gotowego tekstu albo napisz własny i wyślij. Dostanie powiadomienie.'], ['⏰', 'Przypomnienie dla Ciebie', 'O 18:00, gdy trwa wyzwanie, a on jeszcze nie ćwiczył. Godzinę zmienisz w panelu, możesz też je wyłączyć.']],
     own: (me, who) => [['🎁', `${who} ma swój panel`, 'Ustawia wyzwanie i nagrodę, wysyła Ci słowa zachęty i dostaje przypomnienia.'], ['🏆', 'Zdobyte nagrody', 'Po odebraniu nagrody możesz dostać kolejne wyzwanie, a poprzednie nagrody zostają na liście.']] },
@@ -633,11 +646,8 @@ const ACT = {
     const m = await (hasPanel() ? Cloud.setChallenge(st, n, t) : Cloud.setReward(t)).catch(() => 'net'); if (m) return bad(/running|done/.test(m) ? 'Wyzwanie zmieniło się w międzyczasie. Zamknij to okno i spróbuj jeszcze raz.' : /bad_days/.test(m) ? 'Koniec wyzwania musi być dzisiaj albo później.' : 'Nie zapisano. Spróbuj z internetem.');
     sheet.close(); render(); snd('love'); toast('Zapisane');
   },
-  chset: (d, b) => { const i = $('#cheer'); i.value = b.textContent; },
-  cheer: async () => {
-    const i = $('#cheer'), t = i.value.trim(); if (!t) return i.focus(); const m = await Cloud.cheer(t).catch(() => 'net');
-    if (m) return toast(/too_many/.test(m) ? 'Na dziś już dość wiadomości.' : 'Nie wysłano. Spróbuj z internetem.'); $('#cheer').value = ''; snd('react'); floatUp('heart'); sentNote(`💌 ${S.cfg.fan} pisze`, t);
-  },
+  chset: (d, b) => { $('#' + d.f).value = b.textContent; }, write: d => { if (d.n) mark([d.n]); writeSheet(); },
+  cheer: async (d, b) => { const i = $('#' + d.f), t = i.value.trim(); if (!t) return i.focus(); b.disabled = true; const ok = await sendCheer(t); b.disabled = false; if (!ok) return; i.value = ''; const p = $('#' + d.f); if (p) p.value = ''; if (d.f === 'wtxt' && sheet.open) sheet.close(); },
   news: () => newsSheet(), newsok: () => { sheet.close(); if (hasPanel()) nav('panel'); },
   gview: d => { per = d.k; at = today(); nav('historia'); },
   rinfo: d => { const e = S.events.find(x => x.id === d.id); if (!e?.react) return; const n = (S.notes || []).find(x => x.kind === 'react' && x.ev === e.id); floatUp(e.react); snd(fan() ? 'react' : 'love'); toast(`${fan() ? 'Twoja reakcja' : S.cfg.fan + ' przesyła'}: ${REL[e.react]} ${RE[e.react]}${n ? `, ${C.ymd(new Date(n.at)) === e.day ? '' : C.fmtDay(C.ymd(new Date(n.at))) + ' '}o ${hour(n.at)}` : ''}`, '', null, 'react', 3000); },
@@ -668,6 +678,7 @@ const ACT = {
 };
 document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#pad')) setTimeout(snd, 0, 'tap'); }, true);
 $('#view').addEventListener('change', async e => { // godzina przypomnień kibica
+  if (e.target.id === 'fcs') { const on = e.target.checked; snd(on ? 'on' : 'off'); const m = await Cloud.fanCopy(on).catch(() => 'net'); if (m) toast('Nie zapisano. Spróbuj z internetem.'); else { S.meta.fc = on; save(); } return render(); }
   if (!/^fr[ts]$/.test(e.target.id)) return; const on = $('#frs').checked, v = on ? $('#frt').value || '18:00' : null; $('#frt').disabled = !on; if (e.target.id === 'frs') snd(on ? 'on' : 'off');
   const m = await Cloud.fanRemind(v).catch(() => 'net'); if (m) toast('Nie zapisano. Spróbuj z internetem.'); else { S.meta.fr = v; save(); } render();
 });
@@ -706,15 +717,17 @@ function heal() {
 const q = new URLSearchParams(location.search);
 function reactTo(id, k) { const e = S.events.find(x => x.id === id); if (e && k && fan()) ACT.react({ id, k }); return !!e; }
 if (q.get('kibic') && !(fan() && S.meta.code === q.get('kibic'))) { S.join = q.get('kibic'); intro = { ...(intro?.end ? {} : intro), code: S.join, by: (q.get('od') || '').slice(0, 30) }; try { localStorage.setItem(IK, JSON.stringify(intro)); } catch (_) {} } // link od właściciela czeka na zalogowanie
+let wantText = ''; /* tekst wpisany w powiadomieniu systemowym czeka na zalogowaną chmurę */ const textNow = () => { if (!wantText || !fan() || !Cloud.user()) return; const t = wantText.trim().slice(0, 200); wantText = ''; if (t) sendCheer(t).then(ok => { if (!ok) writeSheet(t); }); };
 let wantReact = q.get('react') ? [q.get('event'), q.get('react')] : null;
 if (q.size && !DEMO && !q.has('code')) history.replaceState(null, '', location.pathname + location.hash);
+let openWrite = false; if (/^#napisz/.test(location.hash)) { try { wantText = decodeURIComponent(location.hash.slice(8)); } catch (_) {} openWrite = !wantText; history.replaceState(null, '', '#' + home()); }
 setTimeout(logoReps, 500);
-save(); flush(); route(); back();
+save(); flush(); route(); back(); if (openWrite) writeSheet();
 paintIntro();
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
-  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); loveIn(); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && /^(notes|arch)$/.test(sheet.dataset.k)) paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
+  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); loveIn(); } }, changed: () => { heal(); textNow(); catchUp(); badge(); if (sheet.open && /^(notes|arch)$/.test(sheet.dataset.k)) paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => paintIntro());
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 3e5); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
@@ -724,10 +737,11 @@ if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http'
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data?.type === 'push') { // reakcje wypływają ikonkami, osiągnięcie ma medal i fanfarę: tylko dla nich dymek jest zbędny
       const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sOn('win') && sfxReady() && !document.hidden;
-      if (!own) { snd(fan() || /^(🎁|💗|💌)/u.test(e.data.title) ? 'love' : 'ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
+      if (!own) { snd(fan() || /^(🎁|💗|💌)/u.test(e.data.title) ? 'love' : 'ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, fan() ? 'Napisz' : '', () => writeSheet(), 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
-    if (e.data?.type === 'sync') Cloud.poke(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+    if (e.data?.type === 'sync') Cloud.poke(); if (e.data?.type !== 'open') return; if (e.data.hash === 'napisz') { if (e.data.text) { wantText = e.data.text; textNow(); } else { nav(home()); writeSheet(); } return Cloud.sync(); }
+    nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }
