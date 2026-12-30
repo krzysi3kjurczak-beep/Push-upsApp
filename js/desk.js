@@ -8,10 +8,10 @@ window.DeskViews = k => {
       const S = k.S(), D = k.D(), t = today(), n = D[t] || 0, g = S.cfg.goal, left = g - n, st = C.streak(D, t), wd = C.DNI[C.weekday(t)], ev = S.events[0];
       return `${k.nudge()}<div class="d-today"><div>
       <h1>${fan() ? esc(S.cfg.name) + ' dzisiaj' : wd[0].toUpperCase() + wd.slice(1) + ', ' + C.fmtDay(t)}</h1>
-      <div class="d-hero"><div class="big"><span class="n">${n}</span><span>${n >= g ? 'cel zrobiony' : 'z ' + g}</span></div>
+      <div class="d-hero"><div class="big"><span class="n">${n}</span><span class="of">${n >= g ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7 12.400 3.400 3.400L17 9"/></svg>' : ''}z ${g}</span></div>
       <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg></div>
       <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
-      <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${k.streakTxt(st, n)}</span></div>
+      <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? `Cel zrobiony, ${-left} ponad` : 'Cel zrobiony!'}</span><span class="dim">${k.streakTxt(st, n)}</span></div>
       ${fan() ? k.topReact() : `<div class="d-add">${entry('now', t, 'Ile pompek')}<div class="quick">${[10, 15, 20, 25].map(x => `<button data-a="add" data-n="${x}">+${x}</button>`).join('')}</div></div>
       ${k.lastRow() || '<p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>'}${k.liveBtn()}${k.hint()}`}${k.goals()}</div>
       <div><section><h2>Serie dzisiaj</h2>${chips(t)}</section>

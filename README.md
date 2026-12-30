@@ -35,3 +35,5 @@ Dźwięki miotełki, zgniatanego papieru i koperty w centrum powiadomień są z 
 Cele tygodnia, miesiąca i roku: cel dnia × dni robocze (`Core.planDays`, `weekGoal`, `monthGoal`, `yearGoal`; w bazie `pompki_plan` i `pompki_year_goal`, zmieniać razem). Panel kibica, kolejne wyzwania, słowa zachęty i przypomnienia: `supabase/panel.sql`. Długość wyzwania i start zapisuje tylko baza (`pompki_set_challenge`, `pompki_ch_restart`), nigdy zapis profilu.
 
 Stan wyzwania (9:00 i 21:00 dla obojga) i kopie przypomnień dla kibica: `supabase/watch.sql`. „Napisz” kibica: okienko `writeSheet`, w powiadomieniu systemowym pole tekstowe (`sw.js`, akcja `napisz`); tekst idzie w części adresu po `#`, więc nie trafia na serwer strony.
+
+Usuwanie i zmiany na dwa dotknięcia: `twice(klucz, przycisk, pytanie, funkcja)` w `js/app.js`. Dymki mieszkają w otwartym oknie (`dock`), inaczej nie dałoby się ich dotknąć. Trwałe usuwanie powiadomień: `supabase/purge.sql`.

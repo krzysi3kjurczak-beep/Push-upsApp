@@ -66,17 +66,28 @@ addEventListener('pagehide', flush); document.addEventListener('visibilitychange
 
 /* --- drobne --- */
 const tt = {};
+/* Otwarte okno (showModal) blokuje dotyk wszystkiego poza sobą, więc dymki na ten czas mieszkają w nim; bez tego nie dało się ich zrzucić ani dotknąć „Cofnij”. */
+const undock = () => { const T = $('#toast'); if (T.parentElement !== document.body) document.body.append(T); };
+function dock() { const T = $('#toast'), h = $('#live').open ? $('#live') : $('#sheet').open ? $('#sheet') : document.body; if (!T.childElementCount) return undock(); if (T.parentElement !== h) h.append(T); try { T.hidePopover(); } catch (_) {} try { T.showPopover(); } catch (_) {} }
+/* Usuwanie i zmiany na dwa dotknięcia: pierwsze pyta dymkiem i podświetla przycisk, drugie w ciągu 5 s robi swoje. Dotknięcie czegoś innego albo zrzucenie dymka odwołuje. */
+let arm = null;
+function disarm(swiped) { if (!arm) return; clearTimeout(arm.t); document.querySelectorAll('.arm').forEach(x => x.classList.remove('arm')); if (swiped !== true) tt.ask?.remove(); $('#toast').style.top = ''; arm = null; }
+function twice(key, b, q, fn) {
+  if (arm?.key === key) { if (Date.now() - arm.at < 300) return; disarm(); return fn(); }
+  disarm(); arm = { key, at: Date.now(), t: setTimeout(disarm, 5000) }; b?.classList.add('arm'); buzz(12); toast(q, '', null, 'ask', 5000);
+  // pytanie nie może zasłaniać przycisku, na który czeka
+  const T = $('#toast'), a = b?.getBoundingClientRect(), c = T.getBoundingClientRect(); if (a && c.bottom > a.top - 6 && c.top < a.bottom && c.right > a.left) T.style.top = a.bottom + 10 + 'px';
+}
 function toast(html, btn, fn, id = 'x', ms = 6000) {
   tt[id]?.remove(); const e = document.createElement('div'); e.innerHTML = `<div>${html.startsWith('<') ? html : esc(html)}</div>${btn ? `<button>${esc(btn)}</button>` : ''}`;
   if (btn) e.querySelector('button').onclick = () => { e.remove(); fn(); };
-  // popover otwarty na nowo jest nad otwartym oknem
-  const T = $('#toast'); T.append(e); try { T.hidePopover(); T.showPopover(); } catch (_) {} tt[id] = e; let out = setTimeout(() => e.remove(), ms), g = null;
+  $('#toast').append(e); dock(); tt[id] = e; let out = setTimeout(() => e.remove(), ms), g = null;
   // każde pływające okienko da się zrzucić palcem w lewo albo w prawo
   e.onpointerdown = v => { g = { x: v.clientX, d: 0 }; };
   e.onpointermove = v => { if (!g) return; g.d = v.clientX - g.x; if (!g.on) { if (Math.abs(g.d) < 8) return; g.on = true; clearTimeout(out); try { e.setPointerCapture(v.pointerId); } catch (_) {} e.style.transition = 'none'; } e.style.transform = `translateX(${g.d}px)`; e.style.opacity = Math.max(.25, 1 - Math.abs(g.d) / 320); };
   e.onpointerup = e.onpointercancel = () => {
     const t = g; g = null; if (!t?.on) return; e.style.transition = 'transform .18s, opacity .18s'; e.addEventListener('click', v => { v.stopPropagation(); v.preventDefault(); }, { capture: true, once: true });
-    if (Math.abs(t.d) > 60) { e.style.transform = `translateX(${Math.sign(t.d) * 120}%)`; e.style.opacity = 0; setTimeout(() => e.remove(), 180); } else { e.style.transform = e.style.opacity = ''; out = setTimeout(() => e.remove(), 3000); }
+    if (Math.abs(t.d) > 60) { e.style.transform = `translateX(${Math.sign(t.d) * 120}%)`; e.style.opacity = 0; setTimeout(() => e.remove(), 180); if (id === 'ask') disarm(true); } else { e.style.transform = e.style.opacity = ''; out = setTimeout(() => e.remove(), 3000); }
   };
 }
 /** Kibic widzi przez chwilę dokładnie to, co dostał ćwiczący. */
@@ -304,7 +315,7 @@ function noteItem(n) {
   const re = e && !msel ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
   // własny tekst to dodatek do reakcji; przy starych wiadomościach go nie ma
   const own = fan() && !msel && !n.arch && Date.now() - n.at < 864e5 ? `<button class="nwr" data-a="write" data-n="${n.id}">${PEN}Napisz</button>` : '';
-  return `<article class="nt ${n.read ? 'read' : ''} ${own ? 'hw' : ''} ${msel?.has(n.id) ? 'sel' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"${msel && !n.arch ? ` aria-pressed="${msel.has(n.id)}"` : ''}><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${own}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : ''}</article>`;
+  return `<article class="nt ${n.read ? 'read' : ''} ${own ? 'hw' : ''} ${msel?.has(n.id) ? 'sel' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"${msel && !n.arch ? ` aria-pressed="${msel.has(n.id)}"` : ''}><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${own}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button><button class="nx nxb" data-a="ntpurge" data-id="${n.id}" aria-label="Usuń na zawsze">${BIN}</button>` : ''}</article>`;
 }
 const inbox = () => (S.notes || []).filter(n => !n.arch), kept = () => (S.notes || []).filter(n => n.arch);
 /** Archiwum: ten sam wiersz ze znacznikiem; „Wyczyść” go nie rusza, a na nowym telefonie wraca razem z resztą. */
@@ -378,6 +389,9 @@ function welcome() {
 /* „Co nowego”: po aktualizacji pokazuje się samo, raz na wydanie, a w ustawieniach jest zawsze.
    Przy każdej nowości dopisz wpis NA GÓRZE: v = numer wydania, ok = warunek, fan = co widzi kibic, own = co widzi ćwiczący. Brak listy dla roli = nic się jej nie pokazuje. */
 const NEWS = [
+  { v: 38, day: '2026-12-31',
+    fan: () => [['🗑️', 'Kosz w archiwum', 'Zachowane powiadomienie możesz teraz usunąć na zawsze.'], ['👆', 'Usuwanie na dwa dotknięcia', 'Pierwsze dotknięcie pyta, drugie usuwa. Nic nie zniknie przez przypadek.']],
+    own: () => [['🗑️', 'Kosz w archiwum', 'Zachowane powiadomienie możesz teraz usunąć na zawsze.'], ['👆', 'Usuwanie i poprawianie na dwa dotknięcia', 'Pierwsze dotknięcie pyta, drugie robi swoje. Dotyczy też serii pompek.']] },
   { v: 37, day: '2026-12-31', ok: () => S.meta.fc !== undefined || !fan(),
     fan: me => [['✏️', 'Napisz coś od siebie', 'Pod reakcjami, przy wiadomościach pod dzwonkiem i w samym powiadomieniu na telefonie jest teraz „Napisz”.'], ['📊', 'Wiesz, jak idzie wyzwanie', `Co tydzień podsumowanie. Dowiesz się też, gdy ${me} zrobi dzień przerwy, gdy wyzwanie jest zagrożone i gdy się uda.`], ['⏰', 'Jego przypomnienia', 'Gdy aplikacja przypomina mu o pompkach, Ty też to wiesz. Wyłączysz to w panelu.']],
     own: (me, who) => [['📊', 'Stan wyzwania', 'Co tydzień dostaniesz podsumowanie, a po dniu przerwy informację, ile masz zapasu.'], ['🚨', 'Ostrzeżenie o 21:00', 'Gdy dzień się kończy, a pompek zero i grozi Ci dzień przerwy albo koniec wyzwania.'], ['💌', `${who} widzi to samo`, 'Dostaje też Twoje przypomnienia i może od razu coś Ci napisać.']] },
@@ -422,10 +436,10 @@ const V = {
     const t = today(), n = D[t] || 0, g = S.cfg.goal, st = C.streak(D, t), sets = S.sets.filter(s => !s.del && s.day === t).sort((a, b) => a.at - b.at), left = g - n;
     return `${nudge()}<div class="cols"><div>
     <div class="day"><h1>${fan() ? esc(S.cfg.name) + ' dzisiaj' : C.DNI[C.weekday(t)][0].toUpperCase() + C.DNI[C.weekday(t)].slice(1) + ', ' + C.fmtDay(t)}</h1></div>
-    <div class="big"><span class="n">${n}</span><span>${n >= g ? 'cel zrobiony' : 'z ' + g}</span></div>
+    <div class="big"><span class="n">${n}</span><span class="of">${n >= g ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="m7 12.400 3.400 3.400L17 9"/></svg>' : ''}z ${g}</span></div>
     <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg>
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
-    <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${streakTxt(st, n)}</span></div>
+    <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? `Cel zrobiony, ${-left} ponad` : 'Cel zrobiony!'}</span><span class="dim">${streakTxt(st, n)}</span></div>
     ${fan() ? topReact() : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
     ${liveBtn()}${hint()}`}${goals()}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => setBtn(s)).join('')}</div></section>` : ''}
@@ -490,7 +504,8 @@ function back() {
 
 /* --- okna --- */
 const sheet = $('#sheet');
-function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); disarm(); undock(); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); dock(); sheet.scrollTop = 0; }
+sheet.addEventListener('close', () => { disarm(); dock(); });
 sheet.addEventListener('input', e => { if (['cs', 'cd', 'ce'].includes(e.target.id)) chSync(e.target.id); if ($('#ce') && $('#err')) $('#err').textContent = ''; });
 let nsw = null; // przesunięcie w prawo usuwa, w lewo chowa do archiwum; ikona pod spodem mówi, co się stanie
 const under = () => sheet.querySelector('.nu'), unsw = a => { const u = under(); if (u) { u.removeAttribute('class'); u.remove(); } a.style.transition = 'transform .2s'; a.style.transform = ''; setTimeout(() => { a.style.transition = ''; a.classList.remove('swp'); }, 210); }; // tło z ikoną znika od razu, nie prześwituje przez wracającą wiadomość
@@ -596,16 +611,16 @@ sheet.addEventListener('change', async e => {
 const L = $('#live'); let ln = 0, last = 0, lock = null;
 function live() {
   if (PC()) return toast('Na komputerze nie policzysz pompek nosem. Wpisz liczbę albo weź telefon.', '', null, 'pc', 4500);
-  ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
+  ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); dock(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
 function drawLive() {
   const n = (D[today()] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
-  L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
+  undock(); L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
 }
-L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; buzz(35); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); });
+L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; buzz(35); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); dock(); });
 L.addEventListener('keydown', e => { if (e.target.id === 'pad' && [' ', 'Enter'].includes(e.key) && !e.repeat) { e.preventDefault(); ln++; snd('rep'); drawLive(); $('#pad').focus(); } });
 // systemowe „wstecz” w trakcie liczenia zapisuje, a nie gubi
 L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n, today(), true), 0); });
-L.addEventListener('close', () => { lock?.release().catch(() => {}); lock = null; });
+L.addEventListener('close', () => { disarm(); dock(); lock?.release().catch(() => {}); lock = null; });
 
 /* --- wszystkie przyciski --- */
 const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { open('Skopiuj ręcznie', `<textarea readonly>${esc(t)}</textarea>`); } };
@@ -614,7 +629,8 @@ const maxM = () => { const t = today().slice(0, 7), e = S.cfg.ch ? C.addDays(S.c
 function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= maxM(), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
 const ACT = {
   tab: d => { nav(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
-  save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: d => { const n = reps(); if (n < 1) return $('#reps').focus(); change(d.id, n); sheet.close(); }, del: d => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); },
+  save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: (d, b) => { const n = reps(), s = S.sets.find(x => x.id === d.id); if (n < 1) return $('#reps').focus(); if (n === s.reps) return sheet.close(); twice(`up${d.id}-${n}`, b, `Zmienić ${s.reps} na ${n}? Dotknij „Zapisz” jeszcze raz.`, () => { change(d.id, n); sheet.close(); }); },
+  del: (d, b) => twice('del' + d.id, b, 'Na pewno usunąć tę serię? Dotknij jeszcze raz.', () => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); }),
   pm: d => { if (!reps() && d.n < 0) return; $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
   per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = sel = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; sel = Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() || (d.d === today().slice(0, 7) ? today() : at); render(); },
   aper: d => { const y = scrollY; aPer = d.k; render(); scrollTo(0, y); },
@@ -632,17 +648,20 @@ const ACT = {
   ntopen: d => { const a = sheet.querySelector(`.nt[data-id="${d.id}"]`); if (Date.now() - held < 700 || a?.dataset.sw && Date.now() - a.dataset.sw < 400) return; if (msel && sheet.dataset.k === 'notes') { if (!msel.delete(d.id)) msel.add(d.id); return paintNotes(); } const n = S.notes.find(x => x.id === d.id); if (!n) return; mark([n.id]); if (n.go === 'notif') return paintNotes(); sheet.dataset.k = ''; sheet.close(); nav(n.go); },
   ntsel: () => { msel = null; paintNotes(); }, ntall: () => { const l = inbox(); msel = new Set(msel.size === l.length ? [] : l.map(n => n.id)); paintNotes(); },
   ntreadsel: () => { const l = [...msel]; flap(true, () => { msel = null; mark(l); }); }, ntunsel: () => { const l = [...msel]; flap(false, () => { msel = null; unmark(l); }); },
-  ntdelsel: () => { snd('crumple'); const l = [...msel]; msel = null; mark(l, true); paintNotes(); toast(`Usunięto ${l.length} ${C.plural(l.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}`, '', null, 'keep', 2500); },
+  ntdelsel: (d, b) => twice('sel' + [...msel].join(), b, `Na pewno usunąć zaznaczone (${msel.size})? Dotknij kosza jeszcze raz.`, () => { snd('crumple'); const l = [...msel]; msel = null; mark(l, true); paintNotes(); toast(`Usunięto ${l.length} ${C.plural(l.length, 'powiadomienie', 'powiadomienia', 'powiadomień')}`, '', null, 'keep', 2500); }),
   ntkeepsel: () => { const l = [...msel]; msel = null; l.forEach(id => keep(id, true)); paintNotes(); toast('W archiwum. Znajdziesz je w Ustawieniach', 'Cofnij', () => l.forEach(id => keep(id, false)), 'keep', 5000); },
-  ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => flap(true, () => mark(inbox().filter(n => !n.read).map(n => n.id))), ntclear: () => { snd('sweep'); mark(inbox().map(n => n.id), true); paintNotes(); toast('Wyczyszczono powiadomienia', '', null, 'keep', 2500); },
+  ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => flap(true, () => mark(inbox().filter(n => !n.read).map(n => n.id))), ntclear: (d, b) => twice('clear', b, 'Usunąć wszystkie powiadomienia? Archiwum zostanie. Dotknij miotełki jeszcze raz.', () => { snd('sweep'); mark(inbox().map(n => n.id), true); paintNotes(); toast('Wyczyszczono powiadomienia', '', null, 'keep', 2500); }),
+  ntpurge: (d, b) => twice('purge' + d.id, b, 'Na pewno usunąć na zawsze? Dotknij kosza jeszcze raz.', () => { snd('crumple'); mark([d.id], true); paintNotes(); toast('Usunięto na zawsze', '', null, 'keep', 2500); }),
   ntkeep: d => { keep(d.id, true); toast('W archiwum. Znajdziesz je w Ustawieniach', 'Cofnij', () => keep(d.id, false), 'keep', 5000); }, ntback: d => { keep(d.id, false); toast('Wróciło do powiadomień', '', null, 'keep', 2500); }, arch: archive,
   nreact: d => { const e = S.events.find(x => x.id === d.id); if (!e || e.react) return; ACT.react(d); mark([d.n]); paintNotes(); toast(`Wysłano ${REL[d.k]} ${RE[d.k]}`, '', null, 'react', 2500); },
   opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
   restart: async () => { if (!S.cfg.cd) return toast('Ta funkcja czeka na aktualizację bazy.'); const m = await Cloud.restart().catch(() => 'net'); if (m) return toast('Nie udało się. Spróbuj z internetem.'); render(); sheet.close(); toast('Wyzwanie rusza od dzisiaj'); },
   chedit: chEdit, chn: d => { const i = $('#cd'); i.value = d.v || Math.min(365, Math.max(3, (+i.value || 30) + +d.n)); chSync('cd'); },
-  chsave: async () => {
+  chsave: async (d, b) => {
     const st = $('#cs').value, n = +$('#cd').value, t = $('#rew').value.trim(), bad = x => { $('#err').textContent = x; };
     if (!st) return bad('Wybierz dzień startu.'); if (!(n >= 3 && n <= 365)) return bad('Wyzwanie może mieć od 3 do 365 dni.'); if (!t) { bad('Wpisz, co ma być w prezencie.'); return $('#rew').focus(); }
+    // zmiana trwającego wyzwania pyta; pierwsze ustawienie i sama nagroda nie
+    if (d.ok !== `${st}${n}` && hasPanel() && S.cfg.ch && !S.gift?.opened_at && S.cfg.ch <= today() && (st !== S.cfg.ch || n !== S.cfg.cd)) return twice(`ch${st}${n}`, b, `Zmienić trwające wyzwanie na ${C.dni(n)}? Dotknij jeszcze raz.`, () => ACT.chsave({ ok: `${st}${n}` }, b));
     const m = await (hasPanel() ? Cloud.setChallenge(st, n, t) : Cloud.setReward(t)).catch(() => 'net'); if (m) return bad(/running|done/.test(m) ? 'Wyzwanie zmieniło się w międzyczasie. Zamknij to okno i spróbuj jeszcze raz.' : /bad_days/.test(m) ? 'Koniec wyzwania musi być dzisiaj albo później.' : 'Nie zapisano. Spróbuj z internetem.');
     sheet.close(); render(); snd('love'); toast('Zapisane');
   },
@@ -669,9 +688,9 @@ const ACT = {
   },
   pushon: async () => { S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
-  wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
+  wipe: (d, b) => twice('wipe', b, 'Na pewno usunąć przykłady? Dotknij jeszcze raz.', () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); }),
   swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); nav('dzis'); render(); },
-  livex: () => { ln = 0; L.close(); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
+  livex: (d, b) => { const go = () => { ln = 0; L.close(); }; if (!ln) return go(); twice('livex', b, `Odrzucić policzone (${ln})? Dotknij „Anuluj” jeszcze raz.`, go); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
   google: () => Cloud.google(), email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else if (sheet.open) sheet.close(); }, logout: async () => { await Cloud.out(); sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
   invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code) + '&od=' + encodeURIComponent(S.cfg.name); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
   install: async () => { sheet.close(); await installEv.prompt(); installEv = null; render(); },
@@ -682,7 +701,7 @@ $('#view').addEventListener('change', async e => { // godzina przypomnień kibic
   if (!/^fr[ts]$/.test(e.target.id)) return; const on = $('#frs').checked, v = on ? $('#frt').value || '18:00' : null; $('#frt').disabled = !on; if (e.target.id === 'frs') snd(on ? 'on' : 'off');
   const m = await Cloud.fanRemind(v).catch(() => 'net'); if (m) toast('Nie zapisano. Spróbuj z internetem.'); else { S.meta.fr = v; save(); } render();
 });
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset, b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (arm && !e.target.closest('.arm, #toast')) { const k = b?.dataset.a; if (!/^(del|update|ntdelsel|ntclear|ntpurge|livex|wipe|chsave)$/.test(k || '')) disarm(); } if (b && !b.disabled) ACT[b.dataset.a](b.dataset, b); });
 let tx = null; $('#view').addEventListener('touchstart', e => { tx = tab === 'historia' && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.changedTouches[0].clientX - tx[0], y = e.changedTouches[0].clientY - tx[1]; tx = null; if (Math.abs(x) > 60 && Math.abs(y) < 45) move(x < 0 ? 1 : -1); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (intro?.inst) introSet({ inst: 0 }); else paintIntro(); if (DESK) render(); });

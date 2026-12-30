@@ -150,3 +150,9 @@ input[type=date]{width:auto;min-width:158px}input[type=date]:disabled{opacity:.5
 /* „Napisz” kibica: dodatek obok reakcji */
 .own{margin:4px 0 6px;display:flex;align-items:center;justify-content:center;gap:9px}.own .pen,.nwr .pen{width:19px;height:19px;flex:none;color:var(--pink)}.nwr{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px 56px;padding:0 14px;min-height:40px;border-radius:11px;background:var(--up);font-weight:600;font-size:15.5px}.nwr:active{background:var(--card)}
 dialog .chr button{background:var(--up)}dialog .chr button:active{background:var(--bg)}.own{margin-top:10px}.pst+h2{margin-top:26px}
+/* cel przy liczbie: ptaszek nad „z 65”, żeby napis nie wchodził na ćwiczącego */
+.big .of{display:inline-grid;justify-items:start;gap:7px}.big .of svg{width:27px;height:27px}.big .of circle{fill:var(--mango)}.big .of path{fill:none;stroke:#2a1a05;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+/* dwa dotknięcia: przycisk czeka na drugie */
+.arm,.btn.arm,.tl.arm{background:var(--bad)!important;color:#2a0d12!important}.nx.arm{border-radius:10px}.tl.arm svg,.nx.arm svg{stroke:currentColor}
+.nx{width:44px;height:44px;top:2px}.nx svg{width:20px}.nxb{top:auto;bottom:2px;color:var(--bad)}.nt:has(.nxb){min-height:94px}.nt:has(.nx) .nm{padding-right:52px}
+.big{align-items:last baseline}.btn.go.arm{background:var(--pink)!important;color:#3a0a22!important}
