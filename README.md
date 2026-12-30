@@ -17,3 +17,5 @@ Przypomnienia: `supabase/reminders.sql` (harmonogram `pompki-tick` co 5 minut, w
 Centrum powiadomień, wyzwanie 30 dni z nagrodą i przełom roku: `supabase/notes.sql` (wdrożone 30.12.2026). Każde powiadomienie to wiersz w `pompki_notes`; wyzwalacz w bazie budzi `pompki-push`.
 
 Zakładki przełącza `nav()` przez `history.replaceState`: nie dokładać wpisów historii (`location.hash =`), bo Chrome pokazuje wtedy biały pas przy prawej krawędzi.
+
+Stęknięcia przy pompkach (`rep0`–`rep4` w `js/sound-data.js`): „Effort Sounds (Male) – Audio Pack”, VoiceBosch (SoundBiter), https://opengameart.org/content/effort-sounds-male-audio-pack, licencja [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Przycięte, wyrównana głośność, zapisane jako MP3; te pliki są na tej samej licencji.
