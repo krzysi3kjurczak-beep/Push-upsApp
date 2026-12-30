@@ -129,12 +129,14 @@ details{border-bottom:1px solid var(--up)}summary{display:flex;justify-content:s
 .row .dl{color:var(--mango)}.row .ico+.ico{margin-left:-8px}.row span{flex:1}.hw{border:0}.hw summary{min-height:48px;color:var(--mango)}.hw .how{margin:4px 0 10px}.hw .how li{background:var(--bg)}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);box-shadow:0 6px 10px -4px var(--bg)}html{scroll-padding-top:calc(64px + var(--sat))}
 .logo{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px 0 0;font-size:20px;border-radius:12px}.logo svg{overflow:visible;flex:none}
-/* zaznaczanie wiadomości: pasek z archiwum i koszem trzyma się góry okna */
-.nsel{position:sticky;top:-20px;z-index:3;background:var(--card);padding:4px 0}.nsel span{display:flex}.nsel .ico:not(:disabled){color:var(--gold)}.nsel .ico.bad:not(:disabled){color:var(--bad)}.nt.sel{background:rgba(245,140,192,.12)}.nc{top:22px;right:6px;width:26px;height:26px;border:2px solid var(--line);border-radius:50%;color:#3a0a22}.nt.sel .nc{background:var(--pink);border-color:var(--pink)}.nc svg{stroke-width:3}
-.nt:has(.nc) .dot{display:none}
 .re.soon{display:flex;align-items:center;height:66px;color:var(--dim)}
 /* żaden napis się nie zaznacza, tylko pola do pisania */
 *,*::before,*::after{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
 /* wpisywanie liczby: okno u góry, żeby klawiatura nie zasłaniała „Zapisz” */
 html:not(.desk) #sheet[data-k=num]{margin:calc(66px + var(--sat)) auto auto;border-radius:22px;max-width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 76px - var(--sat));padding-bottom:22px}
 .pm.xl{gap:12px}.pm.xl input::placeholder{color:var(--line);opacity:1}.pm.xl input:focus-visible{outline:none;border-color:var(--mango)}
+/* narzędzia centrum powiadomień jak w badmintonie: ikona z podpisem, zaznaczone w obwódce, akcje na dole */
+.nbar{gap:8px;min-height:58px}.tls{display:flex;gap:2px;margin-right:-6px}.tl{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:64px;padding:7px 6px;border-radius:12px;color:var(--mango);font-size:13px;font-weight:600;line-height:1.15;text-align:center}.tl svg,.nall svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tl:active{background:var(--up)}.tl:disabled{color:var(--dim);opacity:.45}.tl.mut{color:var(--dim)}.tl.gold{color:var(--gold)}.tl.bad{color:var(--bad)}.tl:disabled.gold,.tl:disabled.bad{color:var(--dim)}
+.nsel{position:sticky;top:-20px;z-index:3;background:var(--card)}.nall{display:flex;align-items:center;gap:9px;padding:10px 0}.nt.sel{background:rgba(255,176,46,.07);outline:2px solid var(--mango);outline-offset:-2px;border-radius:12px}.nm{padding-right:14px}.nt:has(.nx) .nm{padding-right:44px}
+.nact{position:sticky;bottom:calc(-22px - var(--sab));z-index:3;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:start;margin:0 -18px calc(-22px - var(--sab));padding:10px 10px calc(14px + var(--sab));background:var(--bg);border-top:1px solid var(--up)}.nact .tl{min-width:0;padding:8px 2px}
+#nl{margin:0 -18px;padding:0 18px}.nu{left:18px;right:18px}

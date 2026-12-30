@@ -37,3 +37,10 @@ begin
     'Do: ' || e.title, e.id);
   return null;
 end $$;
+
+-- „Oznacz jako nieprzeczytane”
+create function public.pompki_unread(p_ids uuid[]) returns void language sql security definer set search_path = public as $$
+  update pompki_notes set read_at = null where id = any(p_ids) and user_id = auth.uid() and not deleted;
+$$;
+revoke all on function public.pompki_unread(uuid[]) from public, anon, authenticated;
+grant execute on function public.pompki_unread(uuid[]) to authenticated;

@@ -25,3 +25,5 @@ Pobieranie: jedna funkcja `pompki_pull` (`supabase/pull.sql`) oddaje tylko zmian
 Archiwum powiadomień: `supabase/archive.sql`, znacznik `arch` w `pompki_notes`.
 
 Dźwięk powiadomienia do pobrania: `sounds/pompki-powiadomienie.mp3` (akord C G D E). Instrumenty: VSCO 2 Community Edition (CC0).
+
+Dźwięki miotełki, zgniatanego papieru i koperty w centrum powiadomień są z badmintona (źródła: `docs/DZWIEKI-LICENCJE.md` w repozytorium badminton-stats).

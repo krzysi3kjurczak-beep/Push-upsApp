@@ -75,9 +75,10 @@
       }
     }
     // co przeczytane i usunięte na tym urządzeniu
-    const q = { read: [], del: [], on: [], off: [], ...st.meta.mark }; st.meta.mark = { read: [], del: [], on: [], off: [] };
+    const q = { read: [], del: [], on: [], off: [], un: [], ...st.meta.mark }; st.meta.mark = { read: [], del: [], on: [], off: [], un: [] };
     try {
       if (q.read.length) { must(await sb.rpc('pompki_mark', { p_ids: q.read, p_read: true, p_del: false })); q.read = []; }
+      if (q.un.length) { must(await sb.rpc('pompki_unread', { p_ids: q.un })); q.un = []; }
       if (q.on.length) { must(await sb.rpc('pompki_arch', { p_ids: q.on, p_on: true })); q.on = []; }
       if (q.off.length) { must(await sb.rpc('pompki_arch', { p_ids: q.off, p_on: false })); q.off = []; }
       if (q.del.length) must(await sb.rpc('pompki_mark', { p_ids: q.del, p_read: true, p_del: true }));
@@ -111,7 +112,7 @@
     for (const x of r.e || []) { const l = st.events.find(e => e.id === x.id); if (l) { if (!l.reactDirty) l.react = x.re || null; } else st.events.push({ id: x.id, kind: x.kind, title: x.title, body: x.body, day: x.day, at: Date.parse(x.at), react: x.re || null }); }
     st.events.sort((a, b) => b.at - a.at); st.events = window.Core.keepEvents(st.events);
     const m = st.meta.mark, notes = new Map((st.notes || []).map(n => [n.id, n]));
-    for (const x of r.n || []) if (x.x || m.del.includes(x.id)) notes.delete(x.id); else notes.set(x.id, { id: x.id, kind: x.kind, title: x.title, body: x.body || '', go: x.go, ev: x.ev || null, at: Date.parse(x.at), read: !!x.rd || m.read.includes(x.id), arch: m.on.includes(x.id) || !!x.a && !m.off.includes(x.id) });
+    for (const x of r.n || []) if (x.x || m.del.includes(x.id)) notes.delete(x.id); else notes.set(x.id, { id: x.id, kind: x.kind, title: x.title, body: x.body || '', go: x.go, ev: x.ev || null, at: Date.parse(x.at), read: !m.un.includes(x.id) && (!!x.rd || m.read.includes(x.id)), un: !x.rd && !!notes.get(x.id)?.un, arch: m.on.includes(x.id) || !!x.a && !m.off.includes(x.id) });
     let c = 0; st.notes = [...notes.values()].sort((a, b) => b.at - a.at).filter(n => n.arch || ++c <= 60);
     if (r.g) st.gift = r.g; if (!fan && r.f != null) st.meta.fans = r.f;
   }
