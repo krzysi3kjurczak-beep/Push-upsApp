@@ -226,10 +226,12 @@ function mark(ids, del) {
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4), d = C.ymd(new Date(t)); return m < 1 ? 'teraz' : m < 60 ? m + ' min temu' : d === today() ? 'dzisiaj o ' + hour(t) : d === C.addDays(today(), -1) ? 'wczoraj o ' + hour(t) : C.fmtDay(d) + ' o ' + hour(t); };
 const REL = { heart: 'serduszko', strong: 'siłę', yum: 'mniam', clap: 'brawa' };
 const BIN = '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>', BOX = '<svg viewBox="0 0 24 24"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>', BACK = '<svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+let msel = null; // zaznaczanie wiadomości (Set id): przytrzymanie albo „Zaznacz”; archiwum i kosz są wtedy u góry
 function noteItem(n) {
   const m = n.title.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.*)$/u), e = fan() && n.ev ? S.events.find(x => x.id === n.ev) : null;
-  const re = e ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
-  return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : `<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button><button class="nx nk" data-a="ntkeep" data-id="${n.id}" aria-label="Schowaj do archiwum">${BOX}</button>`}</article>`;
+  const re = e && !msel ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
+  return `<article class="nt ${n.read ? 'read' : ''} ${msel?.has(n.id) ? 'sel' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"${msel && !n.arch ? ` aria-pressed="${msel.has(n.id)}"` : ''}><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : msel ? `<i class="nx nc" aria-hidden="true">${msel.has(n.id) ? CHECK : ''}</i>` : `<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button>`}</article>`;
 }
 const inbox = () => (S.notes || []).filter(n => !n.arch), kept = () => (S.notes || []).filter(n => n.arch);
 /** Archiwum: ten sam wiersz ze znacznikiem; „Wyczyść” go nie rusza, a na nowym telefonie wraca razem z resztą. */
@@ -238,10 +240,10 @@ function keep(id, on) {
   const m = S.meta.mark = { read: [], del: [], on: [], off: [], ...S.meta.mark }; m.on = m.on.filter(x => x !== id); m.off = m.off.filter(x => x !== id); m[on ? 'on' : 'off'].push(id);
   save(); badge(); paintNotes(); Cloud.push();
 }
-const archHtml = () => { const l = kept(); return l.length ? l.map(noteItem).join('') : `<p class="dim" style="padding:12px 0 26px">Tu trafią powiadomienia, które chcesz zachować. W dzwonku dotknij ikony pudełka przy wybranym.</p>`; };
+const archHtml = () => { const l = kept(); return l.length ? l.map(noteItem).join('') : `<p class="dim" style="padding:12px 0 26px">Tu trafią powiadomienia, które chcesz zachować. W dzwonku przesuń wiadomość w lewo albo zaznacz kilka i dotknij ikony pudełka.</p>`; };
 function archive() { open('Archiwum powiadomień', `<div id="nl">${archHtml()}</div>`, 'arch'); }
-const notesHtml = () => { const l = inbox(), n = l.filter(x => !x.read).length; return l.length ? `<div class="nbar"><span class="dim">${n ? `${n} ${C.plural(n, 'nowe', 'nowe', 'nowych')}` : 'Wszystkie przeczytane'}</span><span>${n ? '<button class="txt" data-a="ntread">Przeczytaj</button>' : ''}<button class="txt" data-a="ntclear">Wyczyść</button></span></div>${l.map(noteItem).join('')}` : `<p class="dim" style="padding:20px 0 30px;text-align:center">${Cloud.user() ? 'Brak powiadomień' : 'Zaloguj się, żeby dostawać powiadomienia.'}</p>`; };
-function notes() { open('Powiadomienia', `<div id="nl">${notesHtml()}</div>`, 'notes'); Cloud.poke(); }
+const notesHtml = () => { const l = inbox(), n = l.filter(x => !x.read).length; if (msel) for (const id of msel) if (!l.some(x => x.id === id)) msel.delete(id); return l.length ? msel ? `<div class="nbar nsel"><button class="txt" data-a="ntsel">Anuluj</button><b>Zaznaczone: ${msel.size}</b><span><button class="ico" data-a="ntkeepsel" aria-label="Schowaj do archiwum" ${msel.size ? '' : 'disabled'}>${BOX}</button><button class="ico bad" data-a="ntdelsel" aria-label="Usuń" ${msel.size ? '' : 'disabled'}>${BIN}</button></span></div>${l.map(noteItem).join('')}` : `<div class="nbar"><span class="dim">${n ? `${n} ${C.plural(n, 'nowe', 'nowe', 'nowych')}` : 'Wszystkie przeczytane'}</span><span><button class="txt" data-a="ntsel">Zaznacz</button>${n ? '<button class="txt" data-a="ntread">Przeczytaj</button>' : ''}<button class="txt" data-a="ntclear">Wyczyść</button></span></div>${l.map(noteItem).join('')}` : `<p class="dim" style="padding:20px 0 30px;text-align:center">${Cloud.user() ? 'Brak powiadomień' : 'Zaloguj się, żeby dostawać powiadomienia.'}</p>`; };
+function notes() { msel = null; open('Powiadomienia', `<div id="nl">${notesHtml()}</div>`, 'notes'); Cloud.poke(); }
 function paintNotes() { const x = $('#nl'), y = sheet.scrollTop; if (x) { x.innerHTML = sheet.dataset.k === 'arch' ? archHtml() : notesHtml(); sheet.scrollTop = y; } }
 /* --- pierwsze wejście z linku od ćwiczącego, jak zaproszenie w badmintonie: najpierw o co chodzi, potem instalacja, logowanie, powiadomienia i nagroda ---
    Postęp trzymamy osobno od danych: na Androidzie zainstalowana aplikacja dzieli tę pamięć z Chrome i zaczyna tam, gdzie skończył Chrome. */
@@ -380,19 +382,20 @@ function back() {
 /* --- okna --- */
 const sheet = $('#sheet');
 function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
-let nsw = null; // przesunięcie w lewo usuwa, w prawo chowa do archiwum; ikona pod spodem mówi, co się stanie
-const under = () => sheet.querySelector('.nu'), unsw = a => { a.style.transition = 'transform .2s'; a.style.transform = ''; setTimeout(() => { a.style.transition = ''; a.classList.remove('swp'); if (!nsw) under()?.remove(); }, 210); };
-sheet.addEventListener('pointerdown', e => { const a = sheet.dataset.k === 'notes' && !e.target.closest('.nr, .nx') && e.target.closest('.nt'); nsw = a ? { a, x: e.clientX, y: e.clientY, d: 0 } : null; });
+let nsw = null; // przesunięcie w prawo usuwa, w lewo chowa do archiwum; ikona pod spodem mówi, co się stanie
+const under = () => sheet.querySelector('.nu'), unsw = a => { const u = under(); if (u) { u.removeAttribute('class'); u.remove(); } a.style.transition = 'transform .2s'; a.style.transform = ''; setTimeout(() => { a.style.transition = ''; a.classList.remove('swp'); }, 210); }; // tło z ikoną znika od razu, nie prześwituje przez wracającą wiadomość
+let held = 0, holdT = 0;
+sheet.addEventListener('pointerdown', e => { const a = sheet.dataset.k === 'notes' && !e.target.closest('.nr, .nx') && e.target.closest('.nt'); clearTimeout(holdT); if (a && !msel) holdT = setTimeout(() => { if (nsw?.on || !nsw) return; nsw = null; held = Date.now(); msel = new Set([a.dataset.id]); navigator.vibrate?.(30); paintNotes(); }, 480); if (msel) return; nsw = a ? { a, x: e.clientX, y: e.clientY, d: 0 } : null; });
 sheet.addEventListener('pointermove', e => {
-  if (!nsw) return; const { a } = nsw, d = e.clientX - nsw.x;
+  if (!nsw) return; const { a } = nsw, d = e.clientX - nsw.x; if (Math.hypot(d, e.clientY - nsw.y) > 10) clearTimeout(holdT);
   if (!nsw.on) { if (Math.abs(e.clientY - nsw.y) > 12 && Math.abs(e.clientY - nsw.y) > Math.abs(d)) { nsw = null; return; } if (Math.abs(d) < 12) return; nsw.on = true; a.classList.add('swp'); try { a.setPointerCapture(e.pointerId); } catch (_) {} a.style.transition = 'none'; }
-  nsw.d = d; let u = under(); if (!u) { u = document.createElement('div'); u.innerHTML = BOX + BIN; a.parentElement.append(u); }
-  u.className = `nu ${d > 0 ? 'keep' : 'del'} ${Math.abs(d) > 90 ? 'rdy' : ''}`; u.style.top = a.offsetTop + 'px'; u.style.height = a.offsetHeight + 'px'; a.style.transform = `translateX(${d}px)`;
+  nsw.d = d; let u = under(); if (!u) { u = document.createElement('div'); u.innerHTML = BIN + BOX; a.parentElement.append(u); }
+  u.className = `nu ${d > 0 ? 'del' : 'keep'} ${Math.abs(d) > 90 ? 'rdy' : ''}`; u.style.top = a.offsetTop + 'px'; u.style.height = a.offsetHeight + 'px'; a.style.transform = `translateX(${d}px)`;
 });
 for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => {
-  if (!nsw) return; const { a, d, on } = nsw, id = a.dataset.id; nsw = null; if (!on) return; a.dataset.sw = Date.now();
+  clearTimeout(holdT); if (!nsw) return; const { a, d, on } = nsw, id = a.dataset.id; nsw = null; if (!on) return; a.dataset.sw = Date.now();
   if (t === 'pointercancel' || Math.abs(d) <= 90) return unsw(a);
-  a.style.transition = 'transform .18s'; a.style.transform = `translateX(${Math.sign(d) * 110}%)`; setTimeout(() => { if (d > 0) ACT.ntkeep({ id }); else { mark([id], true); paintNotes(); toast('Usunięto powiadomienie', '', null, 'keep', 2500); } }, 190);
+  a.style.transition = 'transform .18s'; a.style.transform = `translateX(${Math.sign(d) * 110}%)`; setTimeout(() => { if (d < 0) ACT.ntkeep({ id }); else { mark([id], true); paintNotes(); toast('Usunięto powiadomienie', '', null, 'keep', 2500); } }, 190);
 });
 // instrukcja po rozwinięciu podjeżdża tak, żeby było ją widać całą; zwinięcie działu zwija też ją
 sheet.addEventListener('toggle', e => {
@@ -512,7 +515,9 @@ const ACT = {
   irew: async () => { if (introTry) return introNext(); const t = $('#irew').value.trim(); if (!t) { $('#ierr').textContent = 'Wpisz, co ma być w prezencie.'; return $('#irew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#ierr').textContent = 'Nie udało się zapisać. Spróbuj z internetem.'; else introSet({ nogift: 1 }); },
   itry: () => { sheet.close(); introTry = true; introKey = ''; intro = { at: 'about', by: S.cfg.name }; paintIntro(); },
   notes, chal: chalSheet, year: () => yearSheet(+today().slice(0, 4) - 1), yearach: () => { aPer = 'year'; aKey.year = today().slice(0, 4); nav('rekordy'); document.querySelector('#ach')?.scrollIntoView(); },
-  ntopen: d => { const a = sheet.querySelector(`.nt[data-id="${d.id}"]`); if (a?.dataset.sw && Date.now() - a.dataset.sw < 400) return; const n = S.notes.find(x => x.id === d.id); if (!n) return; mark([n.id]); if (n.go === 'notif') return paintNotes(); sheet.dataset.k = ''; sheet.close(); nav(n.go); },
+  ntopen: d => { const a = sheet.querySelector(`.nt[data-id="${d.id}"]`); if (Date.now() - held < 700 || a?.dataset.sw && Date.now() - a.dataset.sw < 400) return; if (msel && sheet.dataset.k === 'notes') { if (!msel.delete(d.id)) msel.add(d.id); return paintNotes(); } const n = S.notes.find(x => x.id === d.id); if (!n) return; mark([n.id]); if (n.go === 'notif') return paintNotes(); sheet.dataset.k = ''; sheet.close(); nav(n.go); },
+  ntsel: () => { msel = msel ? null : new Set(); paintNotes(); }, ntdelsel: () => { const l = [...msel]; msel = null; mark(l, true); paintNotes(); toast(`Usunięte: ${l.length}`, '', null, 'keep', 2500); },
+  ntkeepsel: () => { const l = [...msel]; msel = null; l.forEach(id => keep(id, true)); paintNotes(); toast('W archiwum. Znajdziesz je w Ustawieniach', 'Cofnij', () => l.forEach(id => keep(id, false)), 'keep', 5000); },
   ntdel: d => { mark([d.id], true); paintNotes(); }, ntread: () => { mark(inbox().filter(n => !n.read).map(n => n.id)); paintNotes(); }, ntclear: () => { mark(inbox().map(n => n.id), true); paintNotes(); },
   ntkeep: d => { keep(d.id, true); toast('W archiwum. Znajdziesz je w Ustawieniach', 'Cofnij', () => keep(d.id, false), 'keep', 5000); }, ntback: d => { keep(d.id, false); toast('Wróciło do powiadomień', '', null, 'keep', 2500); }, arch: archive,
   nreact: d => { const e = S.events.find(x => x.id === d.id); if (!e || e.react) return; ACT.react(d); mark([d.n]); paintNotes(); toast(`Wysłano ${REL[d.k]} ${RE[d.k]}`, '', null, 'react', 2500); },
