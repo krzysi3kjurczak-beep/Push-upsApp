@@ -1,4 +1,4 @@
-const V = 8, CACHE = 'pompki-v' + V;
+const V = 9, CACHE = 'pompki-v' + V;
 const ASSETS = ['./', './index.html', `./css/app.css?v=${V}`, `./css/desk.css?v=${V}`, ...['config', 'core', 'sound-data', 'sounds', 'cloud', 'desk', 'app'].map(f => `./js/${f}.js?v=${V}`), './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png', './icons/icon.svg',
   ...[500, 600, 700].flatMap(w => [`./fonts/barlow-latin-${w}.woff2`, `./fonts/barlow-latin-ext-${w}.woff2`]), './fonts/cascadia-mono-600.woff2'];

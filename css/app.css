@@ -56,7 +56,7 @@ ol{list-style:none;padding:0}ol button{display:grid;grid-template-columns:44px 1
 .re{display:flex;gap:6px;margin-top:8px}.re button{width:50px;height:44px;border-radius:12px;background:var(--up);font-size:21px}.re [aria-pressed=true]{background:var(--pink)}.got{display:inline-block;margin-top:8px;background:var(--pink);color:#3a0a22;border-radius:10px;padding:3px 11px;font-weight:700;font-size:15px}
 .kib h1{color:var(--pink)}.kib .lead{margin:4px 0 18px;color:var(--dim)}
 /* okna */
-dialog{color:var(--ink);border:0;padding:0;background:var(--card)}dialog::backdrop{background:rgba(10,5,15,.7)}
+dialog{overscroll-behavior:none;color:var(--ink);border:0;padding:0;background:var(--card)}dialog::backdrop{background:rgba(10,5,15,.7)}
 #sheet{margin:auto auto 0;width:100%;max-width:560px;max-height:92dvh;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + var(--sab));overflow:auto;overscroll-behavior:contain}
 .hd{display:flex;justify-content:space-between;align-items:center;margin:-6px -8px 8px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:54px;border-bottom:1px solid var(--up)}.row small{display:block;color:var(--dim);font-size:14.5px;line-height:1.3}
 .pm{display:flex;align-items:center;gap:4px}.pm .n{min-width:64px;text-align:center;font-size:24px}.pm button{width:46px;height:46px;border-radius:12px;background:var(--up);font-size:24px}

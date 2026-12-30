@@ -13,3 +13,5 @@ Do kliknięcia w panelu Supabase: Authentication, URL Configuration, Redirect UR
 Adres github.io jest wspólny z badmintonem: logowanie też jest wspólne, a aktualizacja badmintona czyści pamięć podręczną Pompek (odtwarzają ją same przy starcie z internetem). Danych to nie dotyczy.
 
 Przypomnienia: `supabase/reminders.sql` (harmonogram `pompki-tick` co 5 minut, wdrożony 30.12.2026). Tekst w dwóch kopiach: `Core.remind` i funkcja `pompki-push`.
+
+Zakładki przełącza `nav()` przez `history.replaceState`: nie dokładać wpisów historii (`location.hash =`), bo Chrome pokazuje wtedy biały pas przy prawej krawędzi.

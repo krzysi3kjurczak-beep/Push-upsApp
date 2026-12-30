@@ -201,6 +201,16 @@ function render() {
 function go(k) { if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
 function route() { const h = location.hash.slice(1); if (h === 'licz') { go('dzis'); if (!fan()) live(); } else if (h === 'kibic' && !fan()) { go('dzis'); sent(); } else go(V[h] ? h : 'dzis'); }
 addEventListener('hashchange', route);
+/* Zakładki nie zostawiają wpisów w historii przeglądarki: wpis „do przodu” dawał w Chrome biały pas przy prawej krawędzi
+   (podgląd gestu, zahaczany m.in. przy robieniu zrzutu; to samo co v431 w badmintonie). */
+function nav(k) { try { history.replaceState(null, '', '#' + k); } catch (_) {} route(); back(); }
+/** Systemowe „wstecz” z innej zakładki wraca na „Dziś”, a z „Dziś” zamyka aplikację. */
+let watcher = null;
+function back() {
+  if (tab === 'dzis') { watcher?.destroy(); watcher = null; return; }
+  if (watcher || typeof CloseWatcher === 'undefined' || PC()) return;
+  try { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; nav('dzis'); }; } catch (_) {}
+}
 
 /* --- okna --- */
 const sheet = $('#sheet');
@@ -212,7 +222,7 @@ const reps = () => parseInt($('#reps').value, 10) || 0;
 function other(day) { open(day === today() ? 'Ile pompek?' : C.fmtDay(day, true), `${pm(25)}<button class="btn go wide" data-a="save" data-d="${day}">Zapisz</button>`); $('#reps').select(); }
 function edit(id) { const s = S.sets.find(x => x.id === id); open('Popraw serię', `<p class="dim">${C.fmtDay(s.day, true)}${s.at ? ', ' + hour(s.at) : ''}</p>${pm(s.reps)}<div class="stack"><button class="btn go" data-a="update" data-id="${id}">Zapisz</button><button class="btn bad" data-a="del" data-id="${id}">Usuń serię</button></div>`); }
 function day(d) {
-  if (DESK) { sel = d; if (tab === 'historia') { at = d; return render(); } at = d; location.hash = 'historia'; return; }
+  if (DESK) { sel = d; if (tab === 'historia') { at = d; return render(); } at = d; nav('historia'); return; }
   if (d > today()) return; const l = S.sets.filter(s => !s.del && s.day === d).sort((a, b) => a.at - b.at);
   open(C.fmtDay(d, true), `<p class="dim">${C.DNI[C.weekday(d)]}, razem ${C.pompki(D[d] || 0)}</p><div class="sets" style="margin:14px 0">${l.map(s => `<button style="background:var(--up)" data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div>${fan() ? '' : `<button class="btn go wide" data-a="other" data-d="${d}">Dopisz pompki</button>`}`);
 }
@@ -276,11 +286,11 @@ L.addEventListener('close', () => { lock?.release().catch(() => {}); lock = null
 const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { open('Skopiuj ręcznie', `<textarea readonly>${esc(t)}</textarea>`); } };
 function move(n) { if (DESK) per = 'month'; if (n > 0 && { week: C.weekStart(at) >= C.weekStart(today()), month: at.slice(0, 7) >= today().slice(0, 7), year: at.slice(0, 4) >= today().slice(0, 4) }[per]) return; at = per === 'week' ? C.addDays(at, 7 * n) : C.addMonths(at.slice(0, 7), per === 'month' ? n : 12 * n) + '-01'; render(); }
 const ACT = {
-  tab: d => { if (location.hash !== '#' + d.k) location.hash = d.k; else go(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
+  tab: d => { nav(d.k); }, add: d => add(+d.n), other: d => other(d.d || today()), live, edit: d => edit(d.id), day: d => day(d.d), close: () => sheet.close(), settings,
   save: d => { const n = reps(); if (n < 1) return $('#reps').focus(); sheet.close(); add(n, d.d); }, update: d => { const n = reps(); if (n < 1) return $('#reps').focus(); change(d.id, n); sheet.close(); }, del: d => { const s = S.sets.find(x => x.id === d.id); change(d.id, 0); sheet.close(); toast('Seria usunięta', 'Cofnij', () => { s.del = false; change(d.id, s.reps); }, 'set'); },
   pm: d => { $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
   per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = sel = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; sel = Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() || (d.d === today().slice(0, 7) ? today() : at); render(); },
-  rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; location.hash = 'historia'; },
+  rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; nav('historia'); },
   react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.achievements(D).filter(a => a.date).length; p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.achievements(D).filter(a => a.date).length - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
@@ -292,7 +302,7 @@ const ACT = {
   pushon: async () => { S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
   wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
-  swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); location.hash = fan() ? 'kibic' : 'dzis'; render(); },
+  swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); nav(fan() ? 'kibic' : 'dzis'); render(); },
   livex: () => { ln = 0; L.close(); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
   google: () => Cloud.google(), email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else sheet.close(); }, logout: async () => { await Cloud.out(); sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
   invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
@@ -335,7 +345,7 @@ function reactTo(id, k) { const e = S.events.find(x => x.id === id); if (e && k 
 if (q.get('kibic')) S.join = q.get('kibic'); // link od właściciela czeka na zalogowanie
 let wantReact = q.get('react') ? [q.get('event'), q.get('react')] : null;
 if (q.size && !DEMO && !q.has('code')) history.replaceState(null, '', location.pathname + location.hash);
-save(); flush(); route();
+save(); flush(); route(); back();
 const askLogin = () => open('Zaloguj się', `<p style="margin-bottom:12px">Masz zaproszenie, żeby kibicować przy pompkach.</p>${login()}`);
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
@@ -353,7 +363,7 @@ if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http'
       if (!own) { snd('ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
-    if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = e.data.hash || 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+    if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'kibic'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }
