@@ -328,9 +328,9 @@ const V = {
     const name = { day: k => C.fmtDay(k, true), week: k => C.fmtWeek(k) + ' ' + C.addDays(k, 6).slice(0, 4), month: C.fmtMonth }[rank];
     return `<h1>Rekordy</h1><div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div>
     <div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(all)}</span>łącznie</div></div>
-    <div class="cols"><section><h2>Ranking</h2><div class="seg">${[['day', 'Dni'], ['week', 'Tygodnie'], ['month', 'Miesiące']].map(([k, l]) => `<button data-a="rank" data-k="${k}" aria-pressed="${rank === k}">${l}</button>`).join('')}</div>
+    <div class="cols"><section class="part"><h2>Ranking</h2><div class="seg">${[['day', 'Dni'], ['week', 'Tygodnie'], ['month', 'Miesiące']].map(([k, l]) => `<button data-a="rank" data-k="${k}" aria-pressed="${rank === k}">${l}</button>`).join('')}</div>
     ${r.length ? `<ol>${r.slice(0, 10).map(x => `<li><button data-a="goto" data-k="${rank}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${name(x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Ranking ruszy od pierwszych zapisanych pompek.</p>'}</section>
-    <section id="ach"><h2>Osiągnięcia</h2><div class="seg">${[['month', 'Miesiąc'], ['year', 'Rok'], ['all', 'Zawsze']].map(([k, l]) => `<button data-a="aper" data-k="${k}" aria-pressed="${aPer === k}">${l}</button>`).join('')}</div>${achPanel(aPer)}</section></div>`;
+    <section id="ach" class="part"><h2>Osiągnięcia</h2><div class="seg">${[['month', 'Miesiąc'], ['year', 'Rok'], ['all', 'Zawsze']].map(([k, l]) => `<button data-a="aper" data-k="${k}" aria-pressed="${aPer === k}">${l}</button>`).join('')}</div>${achPanel(aPer)}</section></div>`;
   },
 };
 function feed() {
