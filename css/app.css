@@ -132,3 +132,4 @@ details{border-bottom:1px solid var(--up)}summary{display:flex;justify-content:s
 /* zaznaczanie wiadomości: pasek z archiwum i koszem trzyma się góry okna */
 .nsel{position:sticky;top:-20px;z-index:3;background:var(--card);padding:4px 0}.nsel span{display:flex}.nsel .ico:not(:disabled){color:var(--gold)}.nsel .ico.bad:not(:disabled){color:var(--bad)}.nt.sel{background:rgba(245,140,192,.12)}.nc{top:22px;right:6px;width:26px;height:26px;border:2px solid var(--line);border-radius:50%;color:#3a0a22}.nt.sel .nc{background:var(--pink);border-color:var(--pink)}.nc svg{stroke-width:3}
 .nt:has(.nc) .dot{display:none}
+.re.soon{display:flex;align-items:center;height:66px;color:var(--dim)}

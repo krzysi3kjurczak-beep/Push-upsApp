@@ -156,6 +156,13 @@ function hint() {
 }
 const RE = { heart: '❤️', strong: '💪', yum: '😋', clap: '👏' };
 const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>`;
+/** Duże przyciski kibica. Seria dociera od razu, a wiadomość o niej po 8 s (czas na „Cofnij”): w tej przerwie przyciski znikają, żeby reakcja nie poszła na poprzednią serię. */
+let reT = 0;
+function topReact() {
+  const e = S.events[0], t = today(); if (e?.day !== t) return ''; const last = Math.max(0, ...S.sets.filter(s => !s.del && s.day === t).map(s => s.at || 0)), wait = 30000 - Math.abs(Date.now() - last);
+  clearTimeout(reT); if (last > e.at && wait > 0) { reT = setTimeout(() => { if (!sheet.open) render(); }, wait + 200); return '<h2>Zareaguj</h2><p class="re xl soon">Nowa seria! Za chwilę możesz zareagować.</p>'; }
+  return `<h2>Zareaguj</h2>${reBar(e).replace('"re"', '"re xl"')}`;
+}
 /** Wiadomość z reakcją należy do serii zapisanej tuż przed nią; usunięta seria zabiera ikonkę ze sobą. */
 function reactOf(set) {
   const e = S.events.find(e => e.react && e.day === set.day && set.at && set.at <= e.at && !S.sets.some(x => x.day === set.day && x.at > set.at && x.at <= e.at && !(x.del && x.upd <= e.at))); return e || null;
@@ -318,7 +325,7 @@ const V = {
     <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg>
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
     <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${streakTxt(st, n)}</span></div>
-    ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
+    ${fan() ? topReact() : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>${lastRow()}
     ${liveBtn()}${hint()}`}${goals()}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => setBtn(s)).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
@@ -556,7 +563,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e
 addEventListener('appinstalled', () => { installEv = null; if (!intro || intro.end) return; introSet({ inst: 1 }); setTimeout(() => { if (!alone() && ANDROID) location.href = intent(); }, 1200); });
 
 /* --- komputer --- */
-const DV = DeskViews({ yearBar, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, setBtn, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
+const DV = DeskViews({ topReact, yearBar, maxM: () => maxM(), goals, achPanel, PEN, lastRow, streakTxt, achItem, C, esc, today, hour, bars, weekList, calGrid, figure, liveBtn, reBar, nudge, hint, setBtn, feed, fan, V, LEFT, RIGHT, S: () => S, D: () => D, at: () => at, sel: () => sel });
 addEventListener('resize', () => { if (layout()) { shown = ''; if (sheet.open) sheet.close(); } render(); });
 const quick = id => { const i = document.getElementById(id), n = parseInt(i.value, 10); if (!(n > 0)) return i.focus(); const d = i.dataset.d; i.value = ''; add(n, d); document.getElementById(id)?.focus(); };
 ACT.qadd = d => quick(d.i);

@@ -12,7 +12,7 @@ window.DeskViews = k => {
       <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg></div>
       <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
       <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${k.streakTxt(st, n)}</span></div>
-      ${fan() ? ev?.day === t ? `<h2>Zareaguj</h2>${k.reBar(ev).replace('"re"', '"re xl"')}` : '' : `<div class="d-add">${entry('now', t, 'Ile pompek')}<div class="quick">${[10, 15, 20, 25].map(x => `<button data-a="add" data-n="${x}">+${x}</button>`).join('')}</div></div>
+      ${fan() ? k.topReact() : `<div class="d-add">${entry('now', t, 'Ile pompek')}<div class="quick">${[10, 15, 20, 25].map(x => `<button data-a="add" data-n="${x}">+${x}</button>`).join('')}</div></div>
       ${k.lastRow() || '<p class="tip">Wpisz liczbę z klawiatury i naciśnij Enter.</p>'}${k.liveBtn()}${k.hint()}`}${k.goals()}</div>
       <div><section><h2>Serie dzisiaj</h2>${chips(t)}</section>
       <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section>
