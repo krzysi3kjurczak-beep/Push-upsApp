@@ -14,4 +14,6 @@ Adres github.io jest wspólny z badmintonem: logowanie też jest wspólne, a akt
 
 Przypomnienia: `supabase/reminders.sql` (harmonogram `pompki-tick` co 5 minut, wdrożony 30.12.2026). Tekst w dwóch kopiach: `Core.remind` i funkcja `pompki-push`.
 
+Centrum powiadomień, wyzwanie 30 dni z nagrodą i przełom roku: `supabase/notes.sql` (wdrożone 30.12.2026). Każde powiadomienie to wiersz w `pompki_notes`; wyzwalacz w bazie budzi `pompki-push`.
+
 Zakładki przełącza `nav()` przez `history.replaceState`: nie dokładać wpisów historii (`location.hash =`), bo Chrome pokazuje wtedy biały pas przy prawej krawędzi.
