@@ -145,3 +145,4 @@ begin
 end $do$;
 revoke all on function public.pompki_spare(int), public.pompki_ch_lost(uuid, date), public.pompki_set_challenge(date, int, text), public.pompki_ch_restart(), public.pompki_cheer(text), public.pompki_fan_remind(text), public.pompki_chtick(timestamptz), public.pompki_plan(uuid, date, date) from public, anon, authenticated;
 grant execute on function public.pompki_set_challenge(date, int, text), public.pompki_ch_restart(), public.pompki_cheer(text), public.pompki_fan_remind(text) to authenticated;
+update public.pompki_profile set goal = goal; -- odświeża profil, żeby telefony od razu dostały ch_days i włączyły panel

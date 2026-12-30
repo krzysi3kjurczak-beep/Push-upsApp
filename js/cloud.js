@@ -103,7 +103,7 @@
   }
   /** Odpowiedź pompki_pull zawiera tylko zmiany; czego w niej nie ma, zostaje jak było. */
   function merge(st, r, fan) {
-    const p = r.p; if (p) { st.meta.code = p.code; if (!st.meta.profDirty) { st.cfg.name = p.name; st.cfg.goal = p.goal; st.cfg.ch = p.ch || null; st.cfg.cd = p.cd || 30; st.cfg.up = p.up || null; if (!fan) { st.cfg.r1 = p.r1 || null; st.cfg.r2 = p.r2 || null; } } }
+    const p = r.p; if (p) { st.meta.code = p.code; if (!st.meta.profDirty) { st.cfg.name = p.name; st.cfg.goal = p.goal; st.cfg.ch = p.ch || null; st.cfg.cd = p.cd; st.cfg.up = p.up || null; if (!fan) { st.cfg.r1 = p.r1 || null; st.cfg.r2 = p.r2 || null; } } }
     const map = new Map(st.sets.map(s => [s.id, s]));
     for (const [id, day, reps, at, del] of r.s || []) {
       const l = map.get(id); if (l?.dirty) continue; const n = { id, day, reps, at, del: !!del, upd: Date.now() };
