@@ -225,7 +225,7 @@ const stFan = () => { const n = ON.filter(([k]) => S.cfg.on[k] !== false).length
 function settings() {
   const u = Cloud.user(), c = S.cfg;
   const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>
-    <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : login();
+    <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label><button class="btn wide" data-a="test" style="margin-top:12px">Wyślij próbne powiadomienie</button>` : login();
   open('Ustawienia', `<div class="cfgs">${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
   ${grp('remind', 'Przypomnienia dla Ciebie', stRemind(), [['r1', 'Gdy nic nie zrobiłeś'], ['r2', 'Gdy cel niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join(''))}
   ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
@@ -282,6 +282,10 @@ const ACT = {
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.achievements(D).filter(a => a.date).length; p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.achievements(D).filter(a => a.date).length - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
+  test: async () => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return toast('Najpierw włącz powiadomienia na tym urządzeniu.');
+    (await navigator.serviceWorker.ready).active.postMessage('test'); toast('Przyjdzie za 6 sekund. Możesz zablokować ekran.');
+  },
   pushon: async () => { S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
   wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
@@ -340,7 +344,13 @@ let dayNow = today(), nudgeNow = ''; setInterval(() => {
   const g = nudge(); if (g !== nudgeNow && tab === 'dzis' && !sheet.open && !L.open) render(); nudgeNow = g; if (dayNow !== today()) { flush(); dayNow = at = sel = today(); if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { if (!healed) pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = e.data.hash || 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type === 'push') { // reakcje wypływają ikonkami, osiągnięcie ma medal i fanfarę: tylko dla nich dymek jest zbędny
+      const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sfxReady() && !document.hidden;
+      if (!own) { snd('ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
+      e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
+    }
+    if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = e.data.hash || 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }

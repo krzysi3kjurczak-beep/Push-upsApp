@@ -7,6 +7,7 @@
     if (c.state !== 'running') c.resume().catch(() => {});
   }
   ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'].forEach(e => document.addEventListener(e, wake, { capture: true, passive: true }));
+  window.sfxReady = () => c?.state === 'running'; // przeglądarka pozwala na dźwięk dopiero po pierwszym dotknięciu
   let last = 0;
   window.sfx = (k, on = true) => {
     if (!on || !D[k] || document.hidden) return; wake(); if (!c) return;
