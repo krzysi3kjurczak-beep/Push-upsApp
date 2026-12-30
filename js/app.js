@@ -213,11 +213,11 @@ function mark(ids, del) {
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4), d = C.ymd(new Date(t)); return m < 1 ? 'teraz' : m < 60 ? m + ' min temu' : d === today() ? 'dzisiaj o ' + hour(t) : d === C.addDays(today(), -1) ? 'wczoraj o ' + hour(t) : C.fmtDay(d) + ' o ' + hour(t); };
 const REL = { heart: 'serduszko', strong: 'siłę', yum: 'mniam', clap: 'brawa' };
-const BOX = '<svg viewBox="0 0 24 24"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>', BACK = '<svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>';
+const BIN = '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>', BOX = '<svg viewBox="0 0 24 24"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>', BACK = '<svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>';
 function noteItem(n) {
   const m = n.title.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.*)$/u), e = fan() && n.ev ? S.events.find(x => x.id === n.ev) : null;
   const re = e ? e.react ? `<span class="nr on">${RE[e.react]}</span>` : `<div class="nrs"><small>Zareaguj</small>${Object.entries(RE).map(([k, x]) => `<button class="nr" data-a="nreact" data-id="${e.id}" data-n="${n.id}" data-k="${k}" aria-label="Wyślij ${REL[k]}">${x}</button>`).join('')}</div>` : '';
-  return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : `<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button><button class="nx nk" data-a="ntkeep" data-id="${n.id}" aria-label="Schowaj do archiwum">${BOX}</button>`}</article>`;
+  return `<article class="nt ${n.read ? 'read' : ''} k-${esc(n.kind)}" data-id="${n.id}"><button class="nm" data-a="ntopen" data-id="${n.id}"><span class="ni" aria-hidden="true">${m ? m[1] : '🔔'}</span><span><b>${esc(m ? m[2] : n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<time>${n.arch ? C.fmtDay(C.ymd(new Date(n.at)), true) + ', ' + hour(n.at) : ago(n.at)}</time></span>${n.read ? '' : '<i class="dot" aria-label="Nowe"></i>'}</button>${re}${n.arch ? `<button class="nx" data-a="ntback" data-id="${n.id}" aria-label="Przenieś z powrotem do powiadomień">${BACK}</button>` : `<button class="nx" data-a="ntdel" data-id="${n.id}" aria-label="Usuń powiadomienie">${X}</button><button class="nx nk" data-a="ntkeep" data-id="${n.id}" aria-label="Schowaj do archiwum">${BOX}</button>`}</article>`;
 }
 const inbox = () => (S.notes || []).filter(n => !n.arch), kept = () => (S.notes || []).filter(n => n.arch);
 /** Archiwum: ten sam wiersz ze znacznikiem; „Wyczyść” go nie rusza, a na nowym telefonie wraca razem z resztą. */
@@ -368,10 +368,20 @@ function back() {
 /* --- okna --- */
 const sheet = $('#sheet');
 function open(title, html, kind = '') { sheet.dataset.k = kind; sheet.classList.toggle('wide', DESK && title === 'Ustawienia'); sheet.innerHTML = `<div class="hd"><h1>${title}</h1><button class="ico" data-a="close" aria-label="Zamknij">${X}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
-let nsw = null; // przesunięcie w bok usuwa, jak w badmintonie
-sheet.addEventListener('pointerdown', e => { const a = e.target.closest('.nt'); nsw = a && e.pointerType !== 'mouse' ? { a, x: e.clientX, y: e.clientY, d: 0 } : null; });
-sheet.addEventListener('pointermove', e => { if (!nsw) return; const d = e.clientX - nsw.x; if (Math.abs(e.clientY - nsw.y) > 30 && Math.abs(d) < 30) { nsw.a.style.transform = ''; nsw = null; return; } if (Math.abs(d) > 12) { nsw.d = d; nsw.a.style.transform = `translateX(${d}px)`; nsw.a.style.opacity = 1 - Math.min(.7, Math.abs(d) / 260); } });
-for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => { if (!nsw) return; const { a, d } = nsw; nsw = null; a.style.transform = a.style.opacity = ''; if (Math.abs(d) > 110 && sheet.dataset.k === 'notes') { mark([a.dataset.id], true); paintNotes(); } else if (Math.abs(d) > 12) a.dataset.sw = Date.now(); });
+let nsw = null; // przesunięcie w lewo usuwa, w prawo chowa do archiwum; ikona pod spodem mówi, co się stanie
+const under = () => sheet.querySelector('.nu'), unsw = a => { a.style.transition = 'transform .2s'; a.style.transform = ''; setTimeout(() => { a.style.transition = ''; a.classList.remove('swp'); if (!nsw) under()?.remove(); }, 210); };
+sheet.addEventListener('pointerdown', e => { const a = sheet.dataset.k === 'notes' && !e.target.closest('.nr, .nx') && e.target.closest('.nt'); nsw = a ? { a, x: e.clientX, y: e.clientY, d: 0 } : null; });
+sheet.addEventListener('pointermove', e => {
+  if (!nsw) return; const { a } = nsw, d = e.clientX - nsw.x;
+  if (!nsw.on) { if (Math.abs(e.clientY - nsw.y) > 12 && Math.abs(e.clientY - nsw.y) > Math.abs(d)) { nsw = null; return; } if (Math.abs(d) < 12) return; nsw.on = true; a.classList.add('swp'); try { a.setPointerCapture(e.pointerId); } catch (_) {} a.style.transition = 'none'; }
+  nsw.d = d; let u = under(); if (!u) { u = document.createElement('div'); u.innerHTML = BOX + BIN; a.parentElement.append(u); }
+  u.className = `nu ${d > 0 ? 'keep' : 'del'} ${Math.abs(d) > 90 ? 'rdy' : ''}`; u.style.top = a.offsetTop + 'px'; u.style.height = a.offsetHeight + 'px'; a.style.transform = `translateX(${d}px)`;
+});
+for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => {
+  if (!nsw) return; const { a, d, on } = nsw, id = a.dataset.id; nsw = null; if (!on) return; a.dataset.sw = Date.now();
+  if (t === 'pointercancel' || Math.abs(d) <= 90) return unsw(a);
+  a.style.transition = 'transform .18s'; a.style.transform = `translateX(${Math.sign(d) * 110}%)`; setTimeout(() => { if (d > 0) ACT.ntkeep({ id }); else { mark([id], true); paintNotes(); toast('Usunięto powiadomienie', '', null, 'keep', 2500); } }, 190);
+});
 sheet.addEventListener('close', () => { if (sheet.dataset.k === 'notes') { mark(inbox().filter(n => !n.read).map(n => n.id)); render(); } sheet.dataset.k = ''; if (S.meta.profDirty) Cloud.sync(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close(); });
 const pm = (v) => `<div class="pm xl"><button data-a="pm" data-n="-5" aria-label="Mniej o 5">−</button><input id="reps" inputmode="numeric" pattern="[0-9]*" value="${v}" aria-label="Liczba pompek"><button data-a="pm" data-n="5" aria-label="Więcej o 5">+</button></div>`;
