@@ -38,7 +38,7 @@ function add(reps, day = today(), quiet) {
     S.pend = S.pend || { day, before: D[day] || 0 };
     clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
-  const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); navigator.vibrate?.(20);
+  const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); buzz(35);
   const got = C.earned(D, day, was, today());
   if (got.length) { medal(got); if (!quiet) snd('record'); quiet = true; }
   if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
@@ -73,7 +73,11 @@ function toast(html, btn, fn, id = 'x', ms = 6000) {
   const T = $('#toast'); T.append(e); try { T.hidePopover(); T.showPopover(); } catch (_) {} tt[id] = e; setTimeout(() => e.remove(), ms);
 }
 const note = m => toast(`<small>Tak to zobaczy ${esc(S.cfg.fan)}</small><br>${esc(m.title)}<p>${esc(m.body)}</p>`, '', null, 'note', 8000);
-const snd = k => sfx(k, S.cfg.sound);
+/* Dźwięki jak w badmintonie: główny wyłącznik tylko wyszarza grupy i nie rusza ich ustawień; włączenie grupy włącza też główny. */
+const SND = [['count', 'Licznik pompek', 'Każda pompka i co dziesiąta', 'rep'], ['click', 'Przyciski', 'Przyciski i przełączniki', 'tap'], ['win', 'Gratulacje i powiadomienia', 'Cel, rekord, osiągnięcie, przypomnienie', 'goal']];
+const SNDOF = { rep: 'count', ten: 'count', tap: 'click', on: 'click', off: 'click', goal: 'win', record: 'win', ding: 'win' };
+const sOn = g => S.cfg.snd?.[g] !== false, snd = k => sfx(k, S.cfg.sound && sOn(SNDOF[k]));
+const buzz = ms => { if (S.cfg.vib !== false) navigator.vibrate?.(ms); };
 /** Okazja do świętowania po przejściu z a na b pompek dzisiaj. */
 function party(a, b) { const o = Object.keys(D).filter(d => d !== today()), best = Math.max(0, ...o.map(d => D[d])); if (o.length >= 3 && a <= best && b > best) snd('record'); else if (a < S.cfg.goal && b >= S.cfg.goal) snd('goal'); else return false; return true; }
 
@@ -234,17 +238,18 @@ const stRemind = () => { const h = [S.cfg.r1, S.cfg.r2].filter(Boolean).join(' i
 /** Wszystko o powiadomieniach na to urządzenie w jednym miejscu. */
 const pushRow = () => Cloud.user() ? `<label class="row"><span>Powiadomienia na tym ${PC() ? 'komputerze' : 'telefonie'}</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : '<p class="dim" style="padding-top:8px">Zaloguj się, żeby włączyć powiadomienia.</p>';
 const testBtn = () => Cloud.user() ? '<button class="btn wide" data-a="test" style="margin-top:12px">Wyślij próbne powiadomienie</button>' : '';
+const stSound = () => { const n = SND.filter(x => sOn(x[0])).length; return !S.cfg.sound || !n ? 'Dźwięki wyłączone' : n === SND.length ? 'Wszystkie włączone' : SND.filter(x => sOn(x[0])).map(x => x[1]).join(', '); };
 const stFan = () => { const n = ON.filter(([k]) => S.cfg.on[k] !== false).length; return n === ON.length ? 'O wszystkim' : n ? `${n} z ${ON.length} rodzajów` : 'Wyłączone'; };
 function settings() {
   const u = Cloud.user(), c = S.cfg;
   const account = !Cloud.enabled ? '<p class="dim">Dane są tylko w tym telefonie.</p>' : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>` : login();
   open('Ustawienia', `<div class="cfgs">${fan() ? '' : `<div class="row"><span>Cel na dzień</span><div class="pm"><button data-a="goal" data-n="-5" aria-label="Mniejszy cel">−</button><span class="n" id="goal">${c.goal}</span><button data-a="goal" data-n="5" aria-label="Większy cel">+</button></div></div>
-  ${grp('remind', 'Twoje powiadomienia', stRemind(), pushRow() + '<p class="dim" style="margin-top:10px">Przypomnij mi, gdy:</p>' + [['r1', 'nic dziś nie zrobiłem'], ['r2', 'cel jest niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join('') + testBtn())}
+  ${grp('remind', 'Twoje powiadomienia', stRemind(), pushRow() + `<div class="subs ${pushState === 'on' ? '' : 'dimmed'}" data-m="push"><p class="dim" style="margin-top:10px">Przypomnij mi, gdy:</p>` + [['r1', 'nic dziś nie zrobiłem'], ['r2', 'cel jest niezrobiony']].map(([k, l]) => `<div class="row"><span id="l${k}">${l}</span><input type="time" data-t="${k}" value="${c[k] || (k === 'r1' ? '14:00' : '20:00')}" aria-labelledby="l${k}" ${c[k] ? '' : 'disabled'}><input type="checkbox" class="sw" data-r="${k}" aria-labelledby="l${k}" ${c[k] ? 'checked' : ''}></div>`).join('') + testBtn() + '</div>')}
   ${grp('fan', esc(c.fan) + ' dostaje wiadomości', stFan(), (u ? `<div class="row"><span>${S.meta.fans ? 'Połączona' : 'Jeszcze niepołączona'}<small>${S.meta.fans ? 'Wiadomości wychodzą same' : 'Wyślij link, niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>` : '') + ON.map(([k, l, x]) => `<label class="row"><span>${l}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" class="sw" data-on="${k}" ${c.on[k] !== false ? 'checked' : ''}></label>`).join('') + '<button class="btn wide" data-a="sent" style="margin-top:14px">Wysłane wiadomości i reakcje</button>')}`}
   ${fan() && u ? `<section><h2>Twoje powiadomienia</h2>${pushRow()}${testBtn()}</section>` : ''}
   ${fan() || (Cloud.enabled && !u) ? `<section><h2>Konto</h2>${account}</section>` : grp('acc', 'Konto', u ? esc(u.email) : 'Tylko ten telefon', account)}
   ${fan() ? '' : grp('data', 'Dane', 'Wklejanie z arkusza i kopia', `<div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}</div>`)}
-  <label class="row"><span>Dźwięki</span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label>
+  ${grp('sound', 'Dźwięki i wibracje', stSound(), `<label class="row"><b>Wszystkie dźwięki</b><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label><div class="subs ${c.sound ? '' : 'dimmed'}" data-m="sound">${SND.map(([k, l, x]) => `<label class="row"><span>${l}<small>${x}</small></span><input type="checkbox" class="sw" data-snd="${k}" ${sOn(k) ? 'checked' : ''}></label>`).join('')}</div>${navigator.vibrate && !PC() ? `<label class="row"><span>Wibracje</span><input type="checkbox" class="sw" id="vib" ${c.vib !== false ? 'checked' : ''}></label>` : ''}`)}
   ${installEv && !DESK ? '<button class="btn go wide" data-a="install" style="margin-top:16px">Zainstaluj na telefonie</button>' : ''}</div>`);
 }
 const sent = () => open('Wysłane wiadomości', feed().replaceAll('class="msg"', 'class="msg up"'));
@@ -257,14 +262,32 @@ sheet.addEventListener('input', e => {
   $('#info').textContent = `Do dodania: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}, razem ${C.pompki(n)}.` + (dup ? ` Pominięte, bo ten dzień już jest: ${dup}.` : '') + (p.bad.length ? ` Nie rozumiem: ${p.bad.slice(0, 2).join(' | ')}` : '');
   sheet.querySelector('[data-a=doimport]').disabled = !p.add.length;
 });
+/** Opisy sekcji i wyszarzenie po każdej zmianie, także gdy telefon odpowie z opóźnieniem. */
+function freshen() {
+  for (const [id, f] of [['remind', stRemind], ['fan', stFan], ['sound', stSound]]) { const x = $('#s-' + id); if (x) x.textContent = f(); }
+  sheet.querySelectorAll('.subs').forEach(x => x.classList.toggle('dimmed', x.dataset.m === 'push' ? pushState !== 'on' : !S.cfg.sound));
+}
 sheet.addEventListener('change', async e => {
-  setTimeout(() => { for (const [id, f] of [['remind', stRemind], ['fan', stFan]]) { const x = $('#s-' + id); if (x) x.textContent = f(); } });
-  const t = e.target; if (t.dataset.on) { S.cfg.on[t.dataset.on] = t.checked; save(); }
+  const t = e.target, sw = t.classList.contains('sw');
+  if (t.dataset.on) { S.cfg.on[t.dataset.on] = t.checked; save(); }
   const rk = t.dataset.r || t.dataset.t;
   if (rk) { const i = sheet.querySelector(`[data-t=${rk}]`), on = sheet.querySelector(`[data-r=${rk}]`).checked; i.disabled = !on; S.cfg[rk] = on ? i.value || (rk === 'r1' ? '14:00' : '20:00') : null; S.meta.profDirty = true; save(); render(); Cloud.sync(); }
-  if (t.id === 'sound') { S.cfg.sound = t.checked; save(); }
-  if (t.classList.contains('sw')) sfx(t.checked ? 'on' : 'off', S.cfg.sound || t.id === 'sound');
-  if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; S.meta.noPush = !t.checked && !pushState; save(); if (pushState && pushState !== 'on') toast(PUSH[pushState] || PUSH.error); }
+  if (t.id === 'vib') { S.cfg.vib = t.checked; save(); buzz(200); }
+  if (t.id === 'sound') { S.cfg.sound = t.checked; save(); if (t.checked) sfx('on'); }
+  else if (t.dataset.snd) {
+    S.cfg.snd = { ...S.cfg.snd, [t.dataset.snd]: t.checked };
+    if (t.checked) { S.cfg.sound = true; $('#sound').checked = true; sfx(SND.find(x => x[0] === t.dataset.snd)[3]); }
+    save();
+  } else if (sw) snd(t.checked ? 'on' : 'off');
+  // włączenie przypomnienia włącza też powiadomienia na tym urządzeniu, tak jak grupa dźwięków włącza główny
+  const p = t.dataset.r && t.checked && pushState !== 'on' ? $('#push') : t.id === 'push' ? t : null;
+  if (p) {
+    p.checked = p !== t || t.checked; const want = p.checked; p.disabled = true;
+    try { pushState = want ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; }
+    p.disabled = false; p.checked = pushState === 'on'; S.meta.noPush = !want; save();
+    if (want && pushState !== 'on') toast(PUSH[pushState] || PUSH.error);
+  }
+  freshen();
 });
 
 /* --- licznik na żywo: telefon na podłodze, nos albo palec dotyka ekranu --- */
@@ -276,7 +299,7 @@ function drawLive() {
   const n = (D[today()] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
   L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
 }
-L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; navigator.vibrate?.(25); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); });
+L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; buzz(35); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); });
 L.addEventListener('keydown', e => { if (e.target.id === 'pad' && [' ', 'Enter'].includes(e.key) && !e.repeat) { e.preventDefault(); ln++; snd('rep'); drawLive(); $('#pad').focus(); } });
 // systemowe „wstecz” w trakcie liczenia zapisuje, a nie gubi
 L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n, today(), true), 0); });
@@ -336,7 +359,7 @@ let healed = '';
 /** Raz na otwarcie i konto; kto sam wyłączył powiadomienia, temu ich nie włączamy. */
 function heal() {
   const u = Cloud.user()?.id || ''; if (!u || healed === u || S.meta.noPush) return; healed = u;
-  Cloud.pushHeal().then(r => { if (r !== pushState) { pushState = r === 'on' ? 'on' : ''; if (!sheet.open && !L.open) render(); } }).catch(() => { healed = ''; });
+  Cloud.pushHeal().then(r => { if (r !== pushState) { pushState = r === 'on' ? 'on' : ''; if (sheet.open) { freshen(); const p = $('#push'); if (p) p.checked = pushState === 'on'; } if (!sheet.open && !L.open) render(); } }).catch(() => { healed = ''; });
 }
 
 /* --- start --- */
@@ -359,7 +382,7 @@ if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http'
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { if (!healed) pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data?.type === 'push') { // reakcje wypływają ikonkami, osiągnięcie ma medal i fanfarę: tylko dla nich dymek jest zbędny
-      const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sfxReady() && !document.hidden;
+      const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sOn('win') && sfxReady() && !document.hidden;
       if (!own) { snd('ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
