@@ -116,7 +116,13 @@ function anim(n) {
 }
 
 /* --- ekrany --- */
-const I = { dzis: '<path d="M3 19h18M4 15l11-6 1 8M4 15l-1 2"/><circle cx="19" cy="7" r="2"/>', historia: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', rekordy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 20h8"/>', kibic: '<path d="M12 20S4 15 4 9.500A4 4 0 0 1 12 7a4 4 0 0 1 8 2.500C20 15 12 20 12 20z"/>' };
+/** Zakładka „Dziś”: przed pierwszą pompką plus, potem pierścień rosnący z celem, a po celu pełne koło z ptaszkiem. */
+const ring = () => {
+  const n = D[today()] || 0, p = n / S.cfg.goal, base = '<circle cx="12" cy="12" r="8.5" stroke-width="3" opacity=".32"/>';
+  if (p >= 1) return '<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M7.8 12.300l2.900 2.900 5.500-6" style="stroke:var(--card)" stroke-width="2.6"/>';
+  return base + (n ? `<circle cx="12" cy="12" r="8.5" stroke-width="3" pathLength="100" stroke-dasharray="${Math.max(3, p * 100).toFixed(1)} 100" transform="rotate(-90 12 12)"/>` : '<path d="M12 8.800v6.400M8.800 12h6.400"/>');
+};
+const I = { historia: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', rekordy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 20h8"/>', kibic: '<path d="M12 20S4 15 4 9.500A4 4 0 0 1 12 7a4 4 0 0 1 8 2.500C20 15 12 20 12 20z"/>' };
 const TABS = [['dzis', 'Dziś'], ['historia', 'Historia'], ['rekordy', 'Rekordy'], ['kibic', 'Wiadomości']]; // ostatnia tylko u kibica
 const LEFT = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', RIGHT = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const hour = t => { const d = new Date(t); return `${d.getHours()}:${C.pad(d.getMinutes())}`; };
@@ -206,7 +212,7 @@ function render() {
     $('#view').innerHTML = shown = bar + html;
     for (const [id, d, v] of keep) { const i = document.getElementById(id); if (i && i.dataset.d === d) { i.value = v; if (f === id) i.focus(); } }
   }
-  $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${I[k]}</svg>${l}</button>`).join('') + (DESK ? `${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
+  $('#nav').innerHTML = TABS.filter(([k]) => k !== 'kibic' || fan()).map(([k, l]) => `<button data-a="tab" data-k="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${k === 'dzis' ? ring() : I[k]}</svg>${l}</button>`).join('') + (DESK ? `${installEv ? '<button data-a="install" class="inst">Zainstaluj na komputerze</button>' : ''}<button data-a="settings" class="cfg"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Ustawienia</button>` : '');
   $('#net').textContent = netTxt;
 }
 function go(k) { if (V[k]) { tab = k; render(); scrollTo(0, 0); } }
