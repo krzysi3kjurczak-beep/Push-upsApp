@@ -1,4 +1,4 @@
--- JESZCZE NIEWDROŻONE (30.12.2026): czeka na potwierdzenie. Bez tego aplikacja przy starcie zapisuje bieżący adres telefonu w ciemno.
+-- Wdrożone 30.12.2026.
 -- Samonaprawa powiadomień: aplikacja przy starcie pyta, czy serwer zna adres tego telefonu (Google unieważnia adresy, np. po reinstalacji)
 create function public.pompki_push_ok(p_endpoint text) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from pompki_push where endpoint = p_endpoint and user_id = auth.uid());
