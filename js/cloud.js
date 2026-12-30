@@ -98,12 +98,12 @@
   }
   async function saveProfile(st) {
     st.meta.profDirty = false;
-    const { error } = await sb.from('pompki_profile').upsert({ user_id: user.id, name: st.cfg.name, goal: st.cfg.goal, remind_start: st.cfg.r1, remind_goal: st.cfg.r2, ...(st.cfg.ch === undefined ? {} : { ch_start: st.cfg.ch }) });
+    const { error } = await sb.from('pompki_profile').upsert({ user_id: user.id, name: st.cfg.name, goal: st.cfg.goal, remind_start: st.cfg.r1, remind_goal: st.cfg.r2, ...(st.cfg.ch === undefined ? {} : { ch_start: st.cfg.ch }), ...(st.cfg.up ? { up_y: st.cfg.up.y, up_g: st.cfg.up.g } : {}) });
     if (error) { st.meta.profDirty = true; throw error; }
   }
   /** Odpowiedź pompki_pull zawiera tylko zmiany; czego w niej nie ma, zostaje jak było. */
   function merge(st, r, fan) {
-    const p = r.p; if (p) { st.meta.code = p.code; if (!st.meta.profDirty) { st.cfg.name = p.name; st.cfg.goal = p.goal; st.cfg.ch = p.ch || null; if (!fan) { st.cfg.r1 = p.r1 || null; st.cfg.r2 = p.r2 || null; } } }
+    const p = r.p; if (p) { st.meta.code = p.code; if (!st.meta.profDirty) { st.cfg.name = p.name; st.cfg.goal = p.goal; st.cfg.ch = p.ch || null; st.cfg.up = p.up || null; if (!fan) { st.cfg.r1 = p.r1 || null; st.cfg.r2 = p.r2 || null; } } }
     const map = new Map(st.sets.map(s => [s.id, s]));
     for (const [id, day, reps, at, del] of r.s || []) {
       const l = map.get(id); if (l?.dirty) continue; const n = { id, day, reps, at, del: !!del, upd: Date.now() };

@@ -36,6 +36,11 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.equal(C.yearGoal(d, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal(d, 2027, '2027-01-20'), 2500); A.equal(C.yearGoal(d, 2027, '2027-02-01'), 11000); A.equal(C.yearGoal(d, 2027, '2027-03-05'), 10000);
   A.equal(C.yearGoal({ '2026-05-01': 3100 }, 2027, '2027-06-01'), 3500); A.equal(C.yearGoal({ '2027-04-01': 600 }, 2027, '2027-05-02'), 5500); // start w kwietniu: 600 + 600 × 8
 }
+{ // cel roku jest osiągalny: w grudniu nie rośnie, podnosi go tylko właściciel
+  const d = {}; for (let m = 1; m <= 11; m++) d[`2027-${C.pad(m)}-10`] = 700; const nov = C.yearGoal(d, 2027, '2027-11-20'); A.equal(nov, 8500); A.equal(C.yearGoal(d, 2027, '2027-12-01'), 8400); A.equal(C.yearGoal({ ...d, '2027-12-20': 5000 }, 2027, '2027-12-31'), 8400);
+  A.equal(C.yearGoal({ ...d, '2027-11-11': 3000 }, 2027, '2027-12-01'), 8500); A.equal(C.yearGoal(d, 2027, '2027-12-30', { y: 2027, g: 8600 }), 8600); A.equal(C.yearGoal(d, 2028, '2028-01-01', { y: 2027, g: 9900 }), 8000);
+  A.equal(C.raiseTo({ '2026-02-01': 2399, '2026-12-30': 101 }, 2026, '2026-12-30', 2500, 60), 2550);
+}
 { // zaczepne teksty: żaden nie wraca, zanim wyjdą wszystkie
   const used = [], seen = []; for (let i = 0; i < 61; i++) seen.push(msg(30, 21, { used, rnd: Math.random }).body.replace(/ ?Dołożył 9\. Do celu zostało 30\./, ''));
   A.equal(new Set(seen.slice(0, 30)).size, 30); A.equal(new Set(seen.slice(30, 60)).size, 30); for (let i = 1; i < 61; i++) A.notEqual(seen[i], seen[i - 1]); A.ok(used.length < 45);

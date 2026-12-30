@@ -32,12 +32,22 @@
     for (const s of sets) if (!s.del && s.reps > 0) o[s.day] = (o[s.day] || 0) + s.reps;
     return o;
   }
-  /** Cel roku z tempa: suma pełnych miesięcy + ich średnia razy miesiące do końca, w górę do 500. Kopia w bazie: pompki_year_goal. */
-  function yearGoal(days, y, today) {
-    if (y < 2027) return 2500; const up = n => Math.ceil(+n.toFixed(6) / 500) * 500, base = Math.max(2500, up(sumRange(days, y - 1 + '-01-01', y - 1 + '-12-31')));
-    const cm = +today.slice(0, 4) > +y ? 11 : +today.slice(5, 7) - 1, m = Array.from({ length: Math.max(0, cm) }, (_, i) => sumRange(days, `${y}-${pad(i + 1)}-01`, `${y}-${pad(i + 1)}-31`)), f = m.findIndex(x => x > 0), s = m.reduce((a, b) => a + b, 0);
-    return f < 0 ? base : Math.max(base, up(s + s * (12 - cm) / (cm - f)));
+  /** Cel roku z tempa: suma pełnych miesięcy + ich średnia razy miesiące do końca, w górę do 500. W grudniu już nie rośnie: najwyżej tyle co w listopadzie, a tempo w dół do 100.
+      up = {y, g}: cel podniesiony przez właściciela po zrobieniu. Kopia w bazie: pompki_year_goal. */
+  function yearGoal(days, y, today, up) {
+    const mine = up && +up.y === +y ? up.g : 0; if (y < 2027) return Math.max(2500, mine);
+    const to = (n, k, f) => Math[f](+n.toFixed(6) / k) * k, base = Math.max(2500, to(sumRange(days, y - 1 + '-01-01', y - 1 + '-12-31'), 500, 'ceil')), cm = +today.slice(0, 4) > +y ? 11 : +today.slice(5, 7) - 1;
+    const pace = c => { const m = Array.from({ length: Math.max(0, c) }, (_, i) => sumRange(days, `${y}-${pad(i + 1)}-01`, `${y}-${pad(i + 1)}-31`)), f = m.findIndex(x => x > 0), s = m.reduce((a, b) => a + b, 0); return f < 0 ? 0 : s + s * (12 - c) / (c - f); };
+    const old = Math.max(base, to(pace(Math.min(cm, 10)), 500, 'ceil')), dec = cm === 11 ? pace(11) : 0;
+    return Math.max(mine, dec ? Math.min(old, Math.max(100, to(dec, 100, 'floor'))) : old);
   }
+  /** O ile można podnieść zrobiony cel roku, żeby dało się zdążyć: tempo z 30 dni (co najmniej 15, najwyżej cel dnia) razy dni do końca. */
+  function raiseTo(days, y, today, goal, daily) {
+    const sum = sumRange(days, y + '-01-01', y + '-12-31'), left = Math.round((toU(y + '-12-31') - toU(today)) / 864e5) + 1, avg = sumRange(days, addDays(today, -29), today) / 30;
+    return Math.floor((Math.max(sum, goal) + Math.max(50, Math.min(daily, Math.max(15, avg)) * left)) / 50) * 50;
+  }
+  /** Czy następny poziom osiągnięcia jest jeszcze realny w left dni (z dzisiejszym). */
+  const canReach = (b, left, daily) => { const n = b.next - b.v; return b.stat === 'day' ? b.next <= daily * 1.5 : ['sum', 'week'].includes(b.stat) ? n <= daily * left : n <= left; };
   /** 100 ostatnich wiadomości, a te z reakcją dłużej, bo ich ikonki widać przy seriach w historii. */
   const keepEvents = l => { let n = 0; return l.filter((e, i) => i < 100 || e.dirty || e.reactDirty || (e.react && ++n <= 500)); };
   const sumRange = (days, a, b) => Object.keys(days).reduce((t, d) => d >= a && d <= b ? t + days[d] : t, 0);
@@ -224,5 +234,5 @@
     return { rows, bad };
   }
 
-  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, yearGoal, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
+  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

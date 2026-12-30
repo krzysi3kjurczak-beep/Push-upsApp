@@ -182,9 +182,10 @@ const row = (cls, icon, title, text, act, btn) => `<button class="gl ${cls}" dat
 /** Finał roku i wyzwanie: jedna linijka na każde, szczegóły po dotknięciu. */
 function goals() {
   const t = today(), y = t.slice(0, 4), out = [], c = S.cfg.ch ? C.challenge(D, S.cfg.ch, t) : null, g = S.gift, has = fan() ? !!g : g?.has, who = esc(S.cfg.fan);
-  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), goal = C.yearGoal(D, +y, t), next = Math.min(...[goal, 2500, 5000, 10000, 20000].filter(n => n > sum)), left = next - sum;
+  const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), goal = C.yearGoal(D, +y, t, S.cfg.up), next = Math.min(...[goal, 2500, 5000, 10000, 20000].filter(n => n > sum && n <= goal)), left = next - sum;
   if (y >= '2027' && t.slice(5, 7) > '01' && t.slice(8) <= '03' && sum < goal) out.push(row('fin', '<span class="big2 n">' + y + '</span>', `Cel roku: ${C.num(goal)}`, `Policzony na nowo z ${fan() ? 'jego' : 'Twojego'} tempa. Zostało ${C.num(goal - sum)}.`, 'yearview'));
   if (t.slice(5) >= '12-27' && sum && left <= 300) { const d = 32 - +t.slice(8); out.push(row('fin', '<span class="big2 n">' + left + '</span>', `Finał ${y}`, `Tyle brakuje do ${C.num(next)}. ${d > 1 ? `Zostały ${d} dni, po ${Math.ceil(left / d)} dziennie.` : 'Dziś ostatni dzień!'}`, 'yearach')); }
+  if (t.slice(5) >= '12-27' && sum >= goal && !fan() && S.meta.upNo !== y) out.push(row('fin', '<span class="big2 n">✓</span>', `Cel roku zrobiony: ${C.num(goal)}`, 'Dasz radę więcej? Nie musisz.', 'yup'));
   if (t.slice(5) <= '01-10' && Object.keys(D).some(d => d.startsWith(y - 1))) out.push(row('fin', '<span class="big2 n">' + (y - 1) + '</span>', fan() ? `Rok ${y - 1}: ${esc(S.cfg.name)}` : `Twój rok ${y - 1}`, 'Zobacz podsumowanie.', 'year'));
   if (c && !(g?.opened || g?.opened_at) || c && t <= C.addDays(c.end, 7)) {
     const gift = has ? (fan() ? 'Nagroda schowana.' : `${who} schowała nagrodę.`) : fan() ? 'Wymyśl nagrodę!' : 'Prezent czeka na pomysł Julii.'.replace('Julii', who === 'Julia' ? 'Julii' : 'kibica');
@@ -196,8 +197,14 @@ function goals() {
 }
 /** Cel roku liczony z tempa, odświeżany pierwszego dnia miesiąca. */
 function yearBar(y, sum) {
-  const g = C.yearGoal(D, y, today()), left = g - sum, d = Math.round((Date.UTC(y, 11, 31) - Date.parse(today())) / 864e5) + 1;
-  return `<div class="yb"><div class="row"><span>Cel roku<small>${left <= 0 ? 'Zrobiony!' : `Zostało ${C.num(left)}, po ${Math.ceil(left / d)} dziennie`}</small></span><b class="n">${C.num(g)}</b></div><u><i style="width:${Math.min(100, sum / g * 100)}%"></i></u>${y > 2026 ? '<p class="dim">Liczy się z tempa: średnia z pełnych miesięcy razy cały rok. Zmienia się pierwszego dnia miesiąca.</p>' : ''}</div>`;
+  const g = C.yearGoal(D, y, today(), S.cfg.up), left = g - sum, d = Math.round((Date.UTC(y, 11, 31) - Date.parse(today())) / 864e5) + 1;
+  const more = left <= 0 && !fan() && +today().slice(0, 4) === y ? `<button class="txt" style="padding:0" data-a="yup">Dam radę więcej</button>` : '';
+  return `<div class="yb"><div class="row"><span>Cel roku<small>${left <= 0 ? 'Zrobiony!' : `Zostało ${C.num(left)}, po ${Math.ceil(left / d)} dziennie`}</small></span><b class="n">${C.num(g)}</b></div><u><i style="width:${Math.min(100, sum / g * 100)}%"></i></u>${y > 2026 ? '<p class="dim">Liczy się z tempa: średnia z pełnych miesięcy razy cały rok. Zmienia się pierwszego dnia miesiąca, a w grudniu już nie rośnie.</p>' : ''}${more}</div>`;
+}
+/** Zrobiony cel roku sam nie rośnie; podnosi go tylko ćwiczący. */
+function upSheet() {
+  const y = +today().slice(0, 4), g = C.yearGoal(D, y, today(), S.cfg.up), n = C.raiseTo(D, y, today(), g, S.cfg.goal), sum = C.sumRange(D, y + '-01-01', y + '-12-31'); if (fan() || sum < g) return;
+  open('Cel roku zrobiony!', `<p>Masz ${C.pompki(sum)} w ${y} roku, a cel to ${C.num(g)}. Dasz radę więcej? Do ${C.num(n)} brakuje ${C.num(n - sum)}.</p><div class="stack"><button class="btn go" data-a="yupdo" data-n="${n}">Podnieś do ${C.num(n)}</button><button class="btn" data-a="yupno">Zostaje ${C.num(g)}</button></div>`);
 }
 /** Szczegóły wyzwania; kibic wpisuje tu nagrodę, ćwiczący widzi zamknięty prezent aż do końca. */
 function chalSheet() {
@@ -318,17 +325,17 @@ function calGrid(m, cls = '', pick = '') { const t = today(), g = S.cfg.goal, ch
 const MEDAL = '<path d="M8 3l4 6 4-6M9 14l2 2 4-4"/><circle cx="12" cy="14" r="6"/>';
 const disc = (t, n) => `<i class="t${t}" title="${C.LV[t]}">${n}</i>`;
 /** Jedno osiągnięcie: medal w kolorze poziomu, postęp do następnego i licznik zdobyć (cnt = [0, brązy, srebra, złota, diamenty]). */
-const achItem = (a, cnt, lbl) => `<div class="ach t${a.tier}"><svg viewBox="0 0 24 24">${a.tier ? MEDAL : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><div class="at"><b>${a.name}</b>${a.next ? `<span>${C.num(a.v)} z ${C.num(a.next)}</span>` : `<span>${C.num(a.v)}</span>`}</div>
-  <div class="dim">${a.tier ? `<strong>${C.cap(C.LV[a.tier])}</strong> od ${C.fmtDay(a.date, a.per === 'all')}${a.next ? `. Do ${['', 'brązu', 'srebra', 'złota', 'diamentu'][a.tier + 1]} jeszcze ${C.num(a.next - a.v)}` : '. Najwyższy poziom'}` : C.cap(a.desc(a.next))}</div>
+const achItem = (x, cnt, lbl, end = 0) => { const ok = !end || !x.next || C.canReach(x, end, S.cfg.goal), a = ok ? x : { ...x, next: null }; return `<div class="ach t${a.tier}"><svg viewBox="0 0 24 24">${a.tier ? MEDAL : '<circle cx="12" cy="14" r="6"/><path d="M8 3l4 5 4-5"/>'}</svg><div><div class="at"><b>${a.name}</b>${a.next ? `<span>${C.num(a.v)} z ${C.num(a.next)}</span>` : `<span>${C.num(a.v)}</span>`}</div>
+  <div class="dim">${a.tier ? `<strong>${C.cap(C.LV[a.tier])}</strong> od ${C.fmtDay(a.date, a.per === 'all')}${a.next ? `. Do ${['', 'brązu', 'srebra', 'złota', 'diamentu'][a.tier + 1]} jeszcze ${C.num(a.next - a.v)}${end ? '. Dasz radę?' : ''}` : ok ? '. Najwyższy poziom' : '. Ta tura zaliczona'}` : ok ? C.cap(a.desc(a.next)) + (end ? '. Dasz radę?' : '') : 'Nowa szansa w następnej turze'}</div>
   ${a.next ? `<div class="bar" role="progressbar" aria-label="${a.name}" aria-valuenow="${a.v}" aria-valuemax="${a.next}"><i style="width:${Math.min(100, a.v / a.next * 100)}%"></i></div>` : ''}
-  ${cnt?.some(Boolean) ? `<div class="cnt">${lbl} ${[4, 3, 2, 1].filter(t => cnt[t]).map(t => disc(t, cnt[t])).join('')}</div>` : ''}</div></div>`;
+  ${cnt?.some(Boolean) ? `<div class="cnt">${lbl} ${[4, 3, 2, 1].filter(t => cnt[t]).map(t => disc(t, cnt[t])).join('')}</div>` : ''}</div></div>`; };
 let aPer = 'month', aKey = { month: today().slice(0, 7), year: today().slice(0, 4), all: '' };
 /** Lista osiągnięć tury ze strzałkami do poprzednich; ten sam klocek na telefonie i komputerze. */
 function achPanel(per) {
   const k = aKey[per], now = per === 'month' ? today().slice(0, 7) : today().slice(0, 4), y = k.slice(0, 4), cnt = per === 'month' ? C.tally(D, per, y) : per === 'year' && new Set(Object.keys(D).map(d => d.slice(0, 4))).size > 1 ? C.tally(D, per) : null;
   const left = per === 'month' ? C.monthDays(k) - +today().slice(8) + 1 : Math.round((Date.UTC(+now + 1, 0, 1) - Date.parse(today())) / 864e5);
   return (per === 'all' ? '<p class="dim ah">Nigdy się nie zerują.</p>' : `<div class="step"><button class="ico" data-a="astep" data-k="${per}" data-n="-1" aria-label="Wcześniej">${LEFT}</button><h1>${per === 'month' ? C.fmtMonth(k) : k}</h1><button class="ico" data-a="astep" data-k="${per}" data-n="1" aria-label="Później" ${k >= now ? 'disabled' : ''}>${RIGHT}</button></div>
-    <p class="dim ah">${k === now ? `Nowa tura za ${C.dni(left)}` : 'Zakończona tura'}</p>`) + C.badges(D, per, k).map(b => achItem(b, cnt?.[b.id], per === 'month' ? `W ${y}:` : 'Przez lata:')).join('');
+    <p class="dim ah">${k === now ? `Nowa tura za ${C.dni(left)}` : 'Zakończona tura'}</p>`) + C.badges(D, per, k).map(b => achItem(b, cnt?.[b.id], per === 'month' ? `W ${y}:` : 'Przez lata:', per !== 'all' && k === now && left <= (per === 'month' ? 2 : 5) ? left : 0)).join('');
 }
 function medal(l) {
   const top = Math.max(...l.map(x => x.tier)), ord = n => n > 1 ? ` To już ${n}. raz w tym roku.` : '';
@@ -363,9 +370,9 @@ const V = {
     ${cur ? '' : '<div style="text-align:center;margin-top:16px"><button class="txt" data-a="now">Wróć do dzisiaj</button></div>'}`;
   },
   rekordy() {
-    const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], yg = C.yearGoal(D, +y, t), next = yg > yr ? yg : (Math.floor(yr / 500) + 1) * 500;
+    const t = today(), y = t.slice(0, 4), yr = C.sumRange(D, y + '-01-01', y + '-12-31'), all = C.sumRange(D, '0', '9'), ls = C.longestStreak(D), r = C.ranking(D, rank), best = C.ranking(D, 'day')[0], yg = C.yearGoal(D, +y, t, S.cfg.up);
     const name = { day: k => C.fmtDay(k, true), week: k => C.fmtWeek(k) + ' ' + C.addDays(k, 6).slice(0, 4), month: C.fmtMonth }[rank];
-    return `<h1>Rekordy</h1><div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, jeszcze ${C.num(next - yr)} do ${C.num(next)}</div>
+    return `<h1>Rekordy</h1><div class="facts"><div class="main"><span class="n">${C.num(yr)}</span>w ${y} roku, ${yg > yr ? `jeszcze ${C.num(yg - yr)} do ${C.num(yg)}` : `cel ${C.num(yg)} zrobiony`}</div>
     <div><span class="n">${best ? best.sum : 0}</span>najlepszy dzień</div><div><span class="n">${ls.n}</span>najwięcej dni z rzędu</div><div><span class="n">${C.streak(D, t)}</span>dni z rzędu teraz</div><div><span class="n">${C.num(all)}</span>łącznie</div></div>
     <div class="cols"><section class="part"><h2>Ranking</h2><div class="seg">${[['day', 'Dni'], ['week', 'Tygodnie'], ['month', 'Miesiące']].map(([k, l]) => `<button data-a="rank" data-k="${k}" aria-pressed="${rank === k}">${l}</button>`).join('')}</div>
     ${r.length ? `<ol>${r.slice(0, 10).map(x => `<li><button data-a="goto" data-k="${rank}" data-d="${x.key}"><span class="pl n p${x.place}">${x.place}</span><span>${name(x.key)}</span><span class="n sumn">${C.num(x.sum)}</span></button></li>`).join('')}</ol>` : '<p class="dim">Ranking ruszy od pierwszych zapisanych pompek.</p>'}</section>
@@ -554,6 +561,8 @@ const ACT = {
   opengift: async () => { const g = await Cloud.openGift().catch(() => null); if (!g?.reward) return toast('Nie udało się otworzyć. Spróbuj z internetem.'); S.gift = g; save(); render(); chalSheet(); snd('record'); floatUp('heart'); },
   restart: () => { S.cfg.ch = today(); S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast('Wyzwanie rusza od dzisiaj'); },
   rinfo: d => { const e = S.events.find(x => x.id === d.id); if (!e?.react) return; const n = (S.notes || []).find(x => x.kind === 'react' && x.ev === e.id); floatUp(e.react); snd(fan() ? 'react' : 'love'); toast(`${fan() ? 'Twoja reakcja' : S.cfg.fan + ' przesyła'}: ${REL[e.react]} ${RE[e.react]}${n ? `, ${C.ymd(new Date(n.at)) === e.day ? '' : C.fmtDay(C.ymd(new Date(n.at))) + ' '}o ${hour(n.at)}` : ''}`, '', null, 'react', 3000); },
+  yup: upSheet, yupno: () => { S.meta.upNo = today().slice(0, 4); save(); render(); sheet.close(); },
+  yupdo: d => { const n = +d.n; S.cfg.up = { y: +today().slice(0, 4), g: n }; S.meta.profDirty = true; save(); render(); sheet.close(); Cloud.sync(); toast(`Nowy cel roku: ${C.num(n)}`); },
   yearview: () => { per = 'year'; at = today(); nav('historia'); }, chcal: () => { sheet.close(); per = 'month'; const c = C.challenge(D, S.cfg.ch, today()); at = sel = c.on ? today() : c.start; nav('historia'); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
   logo: () => { logoReps(); if (tab !== 'dzis') nav('dzis'); scrollTo({ top: 0, behavior: 'smooth' }); },

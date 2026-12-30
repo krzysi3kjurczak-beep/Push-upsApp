@@ -24,6 +24,8 @@ Pobieranie: jedna funkcja `pompki_pull` (`supabase/pull.sql`) oddaje tylko zmian
 
 Archiwum powiadomień: `supabase/archive.sql`, znacznik `arch` w `pompki_notes`.
 
+Cel roku ma się dać osiągnąć: `supabase/yeargoal.sql` i `Core.yearGoal` (dwie kopie, zmieniać razem). W grudniu nie rośnie, a po zrobieniu podnosi go tylko ćwiczący (`up_y`, `up_g`). Pod koniec miesiąca (2 dni) i roku (5 dni) osiągnięcia pokazują następny poziom tylko wtedy, gdy jest realny.
+
 Dźwięk powiadomienia do pobrania: `sounds/pompki-powiadomienie.mp3` (akord C G D E). Instrumenty: VSCO 2 Community Edition (CC0).
 
 Dźwięki miotełki, zgniatanego papieru i koperty w centrum powiadomień są z badmintona (źródła: `docs/DZWIEKI-LICENCJE.md` w repozytorium badminton-stats).
