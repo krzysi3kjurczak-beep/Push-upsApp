@@ -21,7 +21,7 @@ function seed() {
 }
 
 /* --- zapis --- */
-function add(reps, day = today()) {
+function add(reps, day = today(), quiet) {
   reps = Math.min(5000, Math.round(reps)); if (!(reps > 0) || fan()) return;
   const s = { id: uid(), day, reps, at: day === today() ? Date.now() : 0, upd: Date.now(), dirty: true };
   if (day === today()) {
@@ -30,7 +30,7 @@ function add(reps, day = today()) {
     clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
   const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.sync(); navigator.vibrate?.(20);
-  if (day === today()) anim(2);
+  if (day === today()) { anim(2); if (!quiet) party(was, D[day]); }
   toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set');
 }
 function change(id, reps, day) {
@@ -60,7 +60,28 @@ function toast(html, btn, fn, id = 'x', ms = 6000) {
   const T = $('#toast'); T.append(e); try { T.hidePopover(); T.showPopover(); } catch (_) {} tt[id] = e; setTimeout(() => e.remove(), ms);
 }
 const note = m => toast(`<small>Tak to zobaczy ${esc(S.cfg.fan)}</small><br>${esc(m.title)}<p>${esc(m.body)}</p>`, '', null, 'note', 8000);
-let ac; function beep(f, d = .07) { if (!S.cfg.sound) return; try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch (_) {} }
+const snd = k => sfx(k, S.cfg.sound);
+/** Okazja do świętowania po przejściu z a na b pompek dzisiaj. */
+function party(a, b) { const o = Object.keys(D).filter(d => d !== today()), best = Math.max(0, ...o.map(d => D[d])); if (o.length >= 3 && a <= best && b > best) snd('record'); else if (a < S.cfg.goal && b >= S.cfg.goal) snd('goal'); else return false; return true; }
+
+/* --- pływające reakcje jak w badmintonie; warstwa popover jest też nad licznikiem na żywo --- */
+let liveAt = 0;
+function floatUp(k, who = '') {
+  if (document.hidden || !RE[k]) return; const F = $('#float');
+  try { if (!F.childElementCount) { F.hidePopover(); F.showPopover(); } } catch (_) {}
+  const put = (e, ms) => { F.append(e); setTimeout(() => { e.remove(); if (!F.childElementCount) try { F.hidePopover(); } catch (_) {} }, ms); };
+  for (let i = 0; i < 6 && F.childElementCount < 44; i++) {
+    const e = document.createElement('span'), side = Math.random() < .5 ? 2 + Math.random() * 24 : 72 + Math.random() * 20, w = Math.random() * .7;
+    e.textContent = RE[k]; e.style.cssText = `left:${side}%;--s:${(.8 + Math.random() * .6).toFixed(2)};--dx:${(Math.random() * 60 - 30).toFixed(0)}px;animation-delay:${w.toFixed(2)}s`; put(e, 2500 + w * 1000);
+  }
+  if (who) { F.querySelector('b')?.remove(); const b = document.createElement('b'); b.textContent = `${who} ${RE[k]}`; put(b, 3000); }
+}
+/** Reakcje, które przyszły, gdy aplikacja była zamknięta: wypływają raz przy otwarciu. */
+function catchUp() {
+  if (fan() || document.hidden) return; let n = 0;
+  for (const e of S.events) if (e.react && e.fl !== e.react) { if (e.fl !== 0 && Date.now() - e.at < 48 * 36e5 && n < 3 && Date.now() - liveAt > 6000) setTimeout(floatUp, 700 * n++, e.react, S.cfg.fan); e.fl = e.react; }
+  save();
+}
 
 /* --- postać: p = 0 ręce proste, 1 przy ziemi --- */
 function figure(p) {
@@ -91,7 +112,8 @@ function hint() {
   if (d.length < 8 || ok / d.length < .75 || (S.cfg.hint || '') > C.addDays(t, -14)) return '';
   return `<div class="note" style="margin-top:14px"><span>Cel ${g} zrobiony w ${ok} z ${d.length} ostatnich dni z pompkami. Podnieść na ${g + 5}?</span><button class="txt" data-a="nohint">Nie</button><button class="txt" data-a="raise">Tak</button></div>`;
 }
-const RE = { heart: '❤️', clap: '👏', fire: '🔥', strong: '💪' };
+const RE = { heart: '❤️', strong: '💪', yum: '😋', clap: '👏' };
+const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>`;
 const thanks = () => { const r = S.events.filter(e => e.react && C.ymd(new Date(e.at)) === today()); return r.length ? `<button class="thx" data-a="sent">${esc(S.cfg.fan)} reaguje: ${r.map(e => RE[e.react]).join(' ')}</button>` : ''; };
 const V = {
   dzis() {
@@ -102,7 +124,7 @@ const V = {
     <svg class="scene" viewBox="50 20 310 154" aria-hidden="true"><g id="fig">${figure(0)}</g></svg>
     <div class="mat" role="progressbar" aria-label="Cel na dziś" aria-valuenow="${n}" aria-valuemax="${g}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>
     <div class="under"><span>${left > 0 ? 'Zostało ' + left : left < 0 ? 'Ponad cel: ' + -left : 'Równo tyle, ile trzeba'}</span><span class="dim">${st ? C.dni(st) + ' z rzędu' + (n ? '' : ', nie przerwij') : 'Zacznij nową serię dni'}</span></div>
-    ${fan() ? '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>
+    ${fan() ? S.events[0]?.day === t ? `<h2>Zareaguj</h2>${reBar(S.events[0]).replace('"re"', '"re xl"')}` : '' : `<div class="quick">${[5, 10, 15, 20].map(x => `<button data-a="add" data-n="${x}" aria-label="Dodaj ${x}">+${x}</button>`).join('')}<button data-a="other" style="font-size:17px">Inna</button></div>
     <button class="btn go wide" data-a="live">Licz na żywo</button>${hint()}${thanks()}`}</div><div>
     ${sets.length ? `<section><h2>Serie dzisiaj</h2><div class="sets">${sets.map(s => `<button data-a="edit" data-id="${s.id}" ${fan() ? 'disabled' : ''}><span class="n">${s.reps}</span>${s.at ? hour(s.at) : ''}</button>`).join('')}</div></section>` : ''}
     <section><h2>Ten tydzień</h2>${bars(weekList(C.weekStart(t)), g, 'wk')}</section></div></div>`;
@@ -135,7 +157,7 @@ const V = {
 function feed() {
     const when = e => { const d = C.ymd(new Date(e.at)); return (d === today() ? 'Dzisiaj' : d === C.addDays(today(), -1) ? 'Wczoraj' : C.fmtDay(d)) + ' o ' + hour(e.at); };
     return `
-    ${S.events.length ? S.events.slice(0, 40).map(e => `<article class="msg"><time>${when(e)}</time><b>${esc(e.title)}</b><p>${esc(e.body)}</p>${fan() ? `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>` : e.react ? `<span class="got">${RE[e.react]} od: ${esc(S.cfg.fan)}</span>` : ''}</article>`).join('') : `<p>${fan() ? 'Pierwsza wiadomość pojawi się, gdy na liczniku przybędzie pompek.' : 'Zapisz pompki, a pojawi się tu pierwsza wiadomość.'}</p>`}`;
+    ${S.events.length ? S.events.slice(0, 40).map(e => `<article class="msg"><time>${when(e)}</time><b>${esc(e.title)}</b><p>${esc(e.body)}</p>${fan() ? reBar(e) : e.react ? `<span class="got">${RE[e.react]} od: ${esc(S.cfg.fan)}</span>` : ''}</article>`).join('') : `<p>${fan() ? 'Pierwsza wiadomość pojawi się, gdy na liczniku przybędzie pompek.' : 'Zapisz pompki, a pojawi się tu pierwsza wiadomość.'}</p>`}`;
 }
 function render() {
   calc();
@@ -169,7 +191,7 @@ function settings() {
   <section><h2>Konto i powiadomienia</h2>${!Cloud.enabled ? `<p class="dim">Dane są na razie tylko w tym telefonie. Logowanie, kopia w chmurze i powiadomienia włączą się po podłączeniu bazy.</p>` : u ? `<div class="row"><span>${esc(u.email)}<small>Zapisane w chmurze</small></span><button class="txt" data-a="logout">Wyloguj</button></div>
     ${fan() ? '' : `<div class="row"><span>${esc(c.fan)}<small>${S.meta.fans ? 'Połączona' : 'Wyślij link i niech zaloguje się swoim kontem'}</small></span><button class="txt" data-a="invite">Wyślij link</button></div>`}
     <label class="row"><span>Powiadomienia na tym telefonie</span><input type="checkbox" class="sw" id="push" ${pushState === 'on' ? 'checked' : ''}></label>` : login()}</section>
-  ${fan() ? '' : `<section><h2>Licznik na żywo</h2><label class="row"><span>Dźwięk przy każdej pompce</span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label></section>
+  ${fan() ? '' : `<section><h2>Dźwięki</h2><label class="row"><span>Dźwięki w aplikacji<small>Pop, przełączniki, brawa za cel</small></span><input type="checkbox" class="sw" id="sound" ${c.sound ? 'checked' : ''}></label></section>
   <section><h2>Dane</h2><div class="stack"><button class="btn" data-a="import">Wklej z arkusza Google</button><button class="btn" data-a="export">Skopiuj wszystko do arkusza</button>${DEMO ? '<button class="btn" data-a="wipe">Usuń przykładowy grudzień</button>' : ''}${installEv ? '<button class="btn go" data-a="install">Zainstaluj na telefonie</button>' : ''}</div></section>`}`);
 }
 const sent = () => open('Wysłane wiadomości', feed().replaceAll('class="msg"', 'class="msg up"'));
@@ -185,20 +207,21 @@ sheet.addEventListener('input', e => {
 sheet.addEventListener('change', async e => {
   const t = e.target; if (t.dataset.on) { S.cfg.on[t.dataset.on] = t.checked; save(); }
   if (t.id === 'sound') { S.cfg.sound = t.checked; save(); }
+  if (t.classList.contains('sw')) sfx(t.checked ? 'on' : 'off', S.cfg.sound || t.id === 'sound');
   if (t.id === 'push') { try { pushState = t.checked ? await Cloud.pushOn() : (await Cloud.pushOff(), ''); } catch (_) { pushState = 'error'; } t.checked = pushState === 'on'; if (pushState && pushState !== 'on') toast(PUSH[pushState] || PUSH.error); }
 });
 
 /* --- licznik na żywo: telefon na podłodze, nos albo palec dotyka ekranu --- */
 const L = $('#live'); let ln = 0, last = 0, lock = null;
-function live() { ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); beep(1, .01); }
+function live() { ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
 function drawLive() {
   const n = (D[today()] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
   L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
 }
-L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; navigator.vibrate?.(25); n === S.cfg.goal ? (beep(660, .12), setTimeout(() => beep(990, .3), 130)) : beep(ln % 10 ? 520 : 780); drawLive(); });
-L.addEventListener('keydown', e => { if (e.target.id === 'pad' && [' ', 'Enter'].includes(e.key) && !e.repeat) { e.preventDefault(); ln++; drawLive(); $('#pad').focus(); } });
+L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; navigator.vibrate?.(25); snd('rep'); party(n - 1, n); drawLive(); });
+L.addEventListener('keydown', e => { if (e.target.id === 'pad' && [' ', 'Enter'].includes(e.key) && !e.repeat) { e.preventDefault(); ln++; snd('rep'); drawLive(); $('#pad').focus(); } });
 // systemowe „wstecz” w trakcie liczenia zapisuje, a nie gubi
-L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n), 0); });
+L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n, today(), true), 0); });
 L.addEventListener('close', () => { lock?.release().catch(() => {}); lock = null; });
 
 /* --- wszystkie przyciski --- */
@@ -210,7 +233,7 @@ const ACT = {
   pm: d => { $('#reps').value = Math.max(1, reps() + +d.n - (reps() === 1 && d.n > 0 ? 1 : 0)); },
   per: d => { per = d.k; render(); }, step: d => move(+d.n), now: () => { at = today(); render(); }, month: d => { per = 'month'; at = d.d + '-01'; render(); },
   rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; location.hash = 'historia'; },
-  react: d => { const e = S.events.find(x => x.id === d.id); e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
+  react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}`); Cloud.sync(); },
   sent, nohint: () => { S.cfg.hint = today(); save(); render(); }, raise: () => { S.cfg.goal += 5; S.cfg.hint = today(); S.meta.profDirty = true; save(); render(); Cloud.sync(); toast(`Nowy cel: ${S.cfg.goal} dziennie`); },
@@ -218,11 +241,12 @@ const ACT = {
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
   wipe: () => { S.sets = S.sets.filter(s => !s.demo); S.events = S.events.filter(e => !e.demo); save(); render(); sheet.close(); },
   swap: () => { flush(); S.role = fan() ? 'owner' : 'fan'; save(); location.hash = fan() ? 'kibic' : 'dzis'; render(); },
-  livex: () => { ln = 0; L.close(); }, lives: () => { const n = ln; ln = 0; L.close(); add(n); },
+  livex: () => { ln = 0; L.close(); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
   google: () => Cloud.google(), email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else sheet.close(); }, logout: async () => { await Cloud.out(); sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
   invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
   install: async () => { sheet.close(); await installEv.prompt(); installEv = null; },
 };
+document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#pad')) setTimeout(snd, 0, 'tap'); }, true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
 let tx = null; $('#view').addEventListener('touchstart', e => { tx = tab === 'historia' && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 $('#view').addEventListener('touchend', e => { if (!tx) return; const x = e.changedTouches[0].clientX - tx[0], y = e.changedTouches[0].clientY - tx[1]; tx = null; if (Math.abs(x) > 60 && Math.abs(y) < 45) move(x < 0 ? 1 : -1); });
@@ -239,13 +263,13 @@ const askLogin = () => open('Zaloguj się', `<p style="margin-bottom:12px">Masz 
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
-  changed: () => { if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
+  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { catchUp(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => { if (S.join && Cloud.enabled) setTimeout(() => { if (!Cloud.user()) askLogin(); }, 1500); });
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(); setInterval(() => { if (dayNow !== today()) { flush(); dayNow = at = today(); if (!sheet.open && !L.open) render(); } }, 30000);
 if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async r => { r.active?.postMessage('check'); if ('pushManager' in r && await r.pushManager.getSubscription()) { pushState = 'on'; if (!sheet.open && !L.open) render(); } }).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type !== 'open') return; location.hash = 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; location.hash = 'kibic'; if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 }

@@ -15,7 +15,7 @@
     sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
     sb.auth.onAuthStateChange((ev, s) => {
       const id = s?.user?.id, was = user?.id; user = s?.user || null; const first = !known; known = true;
-      if (id !== was || first) setTimeout(() => { h.changed(); if (id) sync(); }, 0);
+      if (id !== was || first) setTimeout(() => { room(); h.changed(); if (id) sync(); }, 0);
     });
   }
 
@@ -27,8 +27,18 @@
     return busy;
   }
 
+  // Pokój na żywo: nazwa to tajny kod zaproszenia. Idzie nim tylko „coś nowego” i rodzaj reakcji; dane zawsze z bazy.
+  let ch = null, chName = '';
+  function room() {
+    const code = hooks?.state().meta.code, name = sb && user && code && !document.hidden ? 'pompki-' + code : '';
+    if (name === chName) return; if (ch) sb.removeChannel(ch); ch = null; chName = name; if (!name) return;
+    ch = sb.channel(name).on('broadcast', { event: 'sync' }, () => sync()).on('broadcast', { event: 'react' }, m => hooks.react(m.payload?.k)); ch.subscribe();
+  }
+  const tell = (event, payload = {}) => { try { ch?.send({ type: 'broadcast', event, payload })?.catch?.(() => {}); } catch (_) {} };
+  document.addEventListener('visibilitychange', () => { if (hooks) room(); });
+
   async function run() {
-    let st = hooks.state();
+    let st = hooks.state(), out = false;
     if (st.meta.uid && st.meta.uid !== user.id) st = hooks.fresh(user.id); // inne konto na tym telefonie: nie mieszamy danych
     st.meta.uid = user.id;
     if (st.join) {
@@ -54,18 +64,18 @@
       for (let i = 0; i < dirty.length; i += 400) {
         const part = dirty.slice(i, i + 400);
         must(await sb.from('pompki_sets').upsert(part.map(({ s }) => ({ id: s.id, owner_id: user.id, day: s.day, reps: s.reps, at: s.at || null, deleted: !!s.del }))));
-        part.forEach(({ s, u }) => { if (s.upd === u) s.dirty = false; });
+        out = true; part.forEach(({ s, u }) => { if (s.upd === u) s.dirty = false; });
         hooks.save();
       }
       for (const e of st.events.filter(e => e.dirty)) {
         const r = await sb.from('pompki_events').insert({ id: e.id, owner_id: user.id, kind: e.kind, title: e.title, body: e.body, day: e.day, created_at: new Date(e.at).toISOString() });
         if (r.error && r.error.code !== '23505') throw r.error; // 23505 = już dotarło poprzednim razem
-        e.dirty = false; hooks.save();
+        e.dirty = false; out = true; hooks.save();
         sb.functions.invoke('pompki-push', { body: { eventId: e.id } }).catch(() => {});
       }
     } else {
       for (const e of st.events.filter(e => e.reactDirty)) {
-        must(await sb.from('pompki_reactions').upsert({ event_id: e.id, user_id: user.id, kind: e.react })); e.reactDirty = false; hooks.save();
+        must(await sb.from('pompki_reactions').upsert({ event_id: e.id, user_id: user.id, kind: e.react })); e.reactDirty = false; out = true; hooks.save();
         sb.functions.invoke('pompki-push', { body: { reactionTo: e.id } }).catch(() => {});
       }
     }
@@ -93,7 +103,7 @@
     }
     st.events.sort((a, b) => b.at - a.at); st.events.length = Math.min(st.events.length, 100);
     if (!fan) st.meta.fans = must(await sb.from('pompki_followers').select('follower_id').eq('owner_id', user.id)).length;
-    hooks.save(); hooks.changed();
+    hooks.save(); hooks.changed(); room(); if (out) tell('sync');
   }
 
   const here = () => location.origin + location.pathname;
@@ -111,7 +121,7 @@
     if (sub) { await sb.rpc('pompki_drop_push', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
   }
   window.Cloud = {
-    init, sync, pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
+    init, sync, react: k => tell('react', { k }), pushOn, pushOff, enabled: !!c.cloud, user: () => user, ready: () => known,
     google: () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } }),
     email: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; },
     // zakres „local”: wylogowuje tylko tę przeglądarkę

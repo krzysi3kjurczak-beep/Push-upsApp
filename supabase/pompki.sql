@@ -37,7 +37,7 @@ create index if not exists pompki_events_list on public.pompki_events (owner_id,
 create table if not exists public.pompki_reactions (
   event_id uuid not null references public.pompki_events(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  kind text not null check (kind in ('heart','clap','fire','strong')),
+  kind text not null check (kind in ('heart','strong','yum','clap')),
   created_at timestamptz not null default now(),
   primary key (event_id, user_id)
 );
