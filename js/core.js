@@ -132,7 +132,25 @@
    * Jedna wiadomość po dopisaniu pompek (z before na after). Kilka okazji naraz łączy w jedną: najważniejsza w tytule, reszta w treści.
    * days = sumy dni już PO dopisaniu. Zwraca null, gdy nie ma o czym pisać.
    */
-  function message({ days, day, before, after, goal, name, on = {}, ch = null, rnd = Math.random }) {
+  /** Zaczepne zdania do żony przy zwykłych seriach. Idą jak karty z talii: żadne nie wraca, dopóki nie wyjdą wszystkie. */
+  const FLIRT = {
+    set: n => [`${n} dzielnie ćwiczy klatę. Ma nadzieję, że z czasem będzie Ci się podobać.`, 'Klata rośnie powoli, ale konsekwentnie. Zostań w pobliżu.', 'To wszystko z myślą o Tobie. No dobrze, trochę też o lustrze.', 'Podobno mięśnie najlepiej rosną, gdy ktoś je podziwia.',
+      `${n} właśnie wstał z podłogi. Lekko czerwony, bardzo dumny.`, 'Koszulki jeszcze pasują. Jeszcze.', 'Przygotuj się: niedługo będzie prosił, żebyś dotknęła bicepsa.', 'Za kilka tygodni słoiki będą się same poddawać.', `${n} twierdzi, że już widać różnicę. Bądź miła i przytaknij.`,
+      'Ręce trochę drżą, ale do przytulania się nadają.', 'Jeszcze trochę i będzie Cię nosił na rękach. Dosłownie.', 'Superbohater w trakcie produkcji, prosimy o cierpliwość.', 'Z każdą serią trochę łatwiej Cię podnieść.', `${n} ćwiczy, a podłoga zna go już po imieniu.`,
+      'Nagrodą za tę serię może być całus. To tylko propozycja.', 'Plan jest prosty: silne ramiona, a w nich Ty.', 'Słychać było stęknięcia, ale to z miłości do sportu. I do Ciebie.', 'Klata w budowie. Zwiedzanie po uzgodnieniu.', `${n} pyta, czy wolisz go z przodu, czy z profilu.`, 'Efekty do obejrzenia na żywo, w domu.',
+      'Pot, wysiłek i jedna myśl: może zauważy.', 'Latem na plaży podziękujesz sobie za wspieranie.', 'Udaje, że go nic nie boli. Nie psuj mu tego.', 'Mięśnie są jak kwiaty: rosną lepiej, gdy się do nich mówi coś miłego.', 'Silniejszy niż godzinę temu. Naukowo niepotwierdzone, ale on tak czuje.',
+      `Gdyby pompki były kwiatami, ${n} niósłby Ci już cały bukiet.`, 'Twarda klata, miękkie serce.', 'Jedno serduszko od Ciebie działa jak dodatkowe dziesięć pompek.', 'Właśnie odpoczywa na dywanie i udaje, że tak miało być.', 'Ambicja jest, forma dogania.'],
+    start: n => [`${n} zszedł na podłogę i to z własnej woli.`, 'Rozgrzewka przed byciem jeszcze przystojniejszym.', 'Dziś też nie zapomniał o klacie.', 'Pierwsza seria za nim. Trzymaj kciuki, żeby wstał też do następnej.', 'Robi to dla zdrowia. I żebyś miała na co popatrzeć.', `${n} melduje: zaczęte. Prosi o dyskretny podziw.`, 'Podłoga już wie, że dziś nie odpuści.', 'Najtrudniejsze było odłożyć telefon. Reszta to już tylko pompki.'],
+    more: n => ['Cel był dawno, ale on się rozkręcił.', `${n} chyba chce zrobić na Tobie wrażenie.`, 'Nikt go nie prosił, a on dalej ćwiczy. Dla Ciebie warto.', 'Ponad plan. Należy mu się co najmniej jedno spojrzenie z podziwem.', 'Tyle klaty jeden dzień może nie pomieścić.', 'Popisuje się. I dobrze mu idzie.', 'Dziś ramiona gratis do przytulania.', 'Jutro będzie narzekał na zakwasy. Udawaj, że współczujesz.'],
+    goal: n => ['Na dziś masz w domu oficjalnie silnego mężczyznę.', `${n} prosi o oklaski, najlepiej na stojąco.`, 'Klata dostała swoje. Teraz kolej na komplement.', 'Można go dziś przytulić mocniej niż zwykle, wytrzyma.', 'Zadanie wykonane, mina bardzo zadowolona.', 'Obietnica dotrzymana. Taki mąż to skarb.', 'Reszta dnia należy już do Ciebie.', 'Wszystkie pompki na miejscu. Mąż do odbioru z podłogi.'],
+  };
+  /** used = pamięć talii w telefonie; bez niej losuje zwyczajnie. */
+  function draw(list, key, used, rnd) {
+    let l = list.map((_, i) => i); if (used) { const free = l.filter(i => !used.includes(key + i)); if (free.length) l = free; else { const last = used.filter(x => x.replace(/\d+$/, '') === key).pop(); used.splice(0, used.length, ...used.filter(x => x.replace(/\d+$/, '') !== key)); if (l.length > 1) l = l.filter(i => key + i !== last); } }
+    const i = l[Math.floor(rnd() * l.length)]; used?.push(key + i); return list[i];
+  }
+
+  function message({ days, day, before, after, goal, name, on = {}, ch = null, rnd = Math.random, used = null }) {
     if (after <= before) return null;
     const hit = {}, others = Object.keys(days).filter(d => d !== day);
     const prevBest = others.reduce((m, d) => Math.max(m, days[d]), 0);
@@ -157,10 +175,11 @@
     if (c?.on && ([10, 20].includes(c.done) || c.over)) hit.chal = c.over ? 'Nagroda czeka na otwarcie.' : `Zostało ${dni(30 - c.nr)}.`;
     const each = { start: 'set', more: 'set', chal: 'ach' }, list = KINDS.filter(k => hit[k] && on[each[k] || k] !== false);
     if (!list.length) return null;
-    const k = list[0], t = TXT[k][Math.floor(rnd() * TXT[k].length)];
+    const k = list[0], t = draw(TXT[k], 'T' + k, used, rnd);
     const rest = list.slice(1).map(x => hit[x]);
     if (k !== 'total' && k !== 'streak') rest.unshift(hit[k]);
     if (k === 'total' || k === 'streak') rest.push(`Dzisiaj: ${pompki(after)}.`);
+    if (FLIRT[k]) rest.unshift(draw(FLIRT[k](name), 'F' + k, used, rnd));
     return { kind: k, title: t(name, after, st, mile, got.map(g => g.label).join('; '), c).slice(0, 140), body: rest.join(' ').slice(0, 400), day, total: after };
   }
 
@@ -205,5 +224,5 @@
     return { rows, bad };
   }
 
-  root.Core = { MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, yearGoal, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
+  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, KINDS, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, pompkiB, dni, byDay, sumRange, keepEvents, yearGoal, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);

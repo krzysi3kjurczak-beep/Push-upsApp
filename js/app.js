@@ -55,7 +55,7 @@ function change(id, reps, day) {
 /** Wiadomość do kibica: liczona z tego, co zostało po ewentualnym cofnięciu. */
 function flush() {
   clearTimeout(flushT); const p = S.pend; if (!p) return; S.pend = null;
-  const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on, ch: S.cfg.ch });
+  const m = C.message({ days: D, day: p.day, before: p.before, after: D[p.day] || 0, goal: S.cfg.goal, name: S.cfg.name, on: S.cfg.on, ch: S.cfg.ch, used: S.meta.said = S.meta.said || [] });
   if (m) {
     S.events.unshift({ ...m, id: uid(), at: Date.now(), dirty: Cloud.enabled }); S.events = C.keepEvents(S.events);
     if (DEMO) note(m); else if (Cloud.user() && S.meta.fans) toast(`${S.cfg.fan} dostanie wiadomość`, '', null, 'sent');

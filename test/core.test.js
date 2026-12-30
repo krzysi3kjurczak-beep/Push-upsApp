@@ -36,3 +36,8 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.equal(C.yearGoal(d, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal(d, 2027, '2027-01-20'), 2500); A.equal(C.yearGoal(d, 2027, '2027-02-01'), 11000); A.equal(C.yearGoal(d, 2027, '2027-03-05'), 10000);
   A.equal(C.yearGoal({ '2026-05-01': 3100 }, 2027, '2027-06-01'), 3500); A.equal(C.yearGoal({ '2027-04-01': 600 }, 2027, '2027-05-02'), 5500); // start w kwietniu: 600 + 600 × 8
 }
+{ // zaczepne teksty: żaden nie wraca, zanim wyjdą wszystkie
+  const used = [], seen = []; for (let i = 0; i < 61; i++) seen.push(msg(30, 21, { used, rnd: Math.random }).body.replace(/ ?Dołożył 9\. Do celu zostało 30\./, ''));
+  A.equal(new Set(seen.slice(0, 30)).size, 30); A.equal(new Set(seen.slice(30, 60)).size, 30); for (let i = 1; i < 61; i++) A.notEqual(seen[i], seen[i - 1]); A.ok(used.length < 45);
+  for (const [k, f] of Object.entries(C.FLIRT)) for (const x of f('Krzysztof')) A.ok(x.length < 110, k + ': ' + x); console.log(msg(30, 21, { used }).title, '|', msg(30, 21, { used }).body);
+}
