@@ -74,8 +74,8 @@ function toast(html, btn, fn, id = 'x', ms = 6000) {
 }
 const note = m => toast(`<small>Tak to zobaczy ${esc(S.cfg.fan)}</small><br>${esc(m.title)}<p>${esc(m.body)}</p>`, '', null, 'note', 8000);
 /* Dźwięki jak w badmintonie: główny wyłącznik tylko wyszarza grupy i nie rusza ich ustawień; włączenie grupy włącza też główny. */
-const SND = [['count', 'Licznik pompek', 'Każda pompka i co dziesiąta', 'rep'], ['click', 'Przyciski', 'Przyciski i przełączniki', 'tap'], ['win', 'Gratulacje i powiadomienia', 'Cel, rekord, osiągnięcie, przypomnienie', 'goal']];
-const SNDOF = { rep: 'count', ten: 'count', tap: 'click', on: 'click', off: 'click', goal: 'win', record: 'win', ding: 'win' };
+const SND = [['count', 'Licznik pompek', 'Każda pompka i co dziesiąta', 'rep'], ['click', 'Przyciski', 'Przyciski i przełączniki', 'tap'], ['win', 'Gratulacje i powiadomienia', 'Cel, rekord, reakcje, przypomnienia', 'goal']];
+const SNDOF = { rep: 'count', ten: 'count', tap: 'click', on: 'click', off: 'click', goal: 'win', record: 'win', ding: 'win', love: 'win', react: 'win' };
 const sOn = g => S.cfg.snd?.[g] !== false, snd = k => sfx(k, S.cfg.sound && sOn(SNDOF[k]));
 const buzz = ms => { if (S.cfg.vib !== false) navigator.vibrate?.(ms); };
 /** Okazja do świętowania po przejściu z a na b pompek dzisiaj. */
@@ -94,9 +94,10 @@ function floatUp(k, who = '') {
   if (who) { F.querySelector('b')?.remove(); const b = document.createElement('b'); b.textContent = `${who} ${RE[k]}`; put(b, 3000); }
 }
 /** Reakcje, które przyszły, gdy aplikacja była zamknięta: wypływają raz przy otwarciu. */
+const loveIn = () => { snd('love'); buzz([80, 110, 130]); }; // przychodzi od bliskiej osoby: serduszko jak w badmintonie
 function catchUp() {
   if (fan() || document.hidden) return; let n = 0;
-  for (const e of S.events) if (e.react && e.fl !== e.react) { if (e.fl !== 0 && Date.now() - e.at < 48 * 36e5 && n < 3 && Date.now() - liveAt > 6000) setTimeout(floatUp, 700 * n++, e.react, S.cfg.fan); e.fl = e.react; }
+  for (const e of S.events) if (e.react && e.fl !== e.react) { if (e.fl !== 0 && Date.now() - e.at < 48 * 36e5 && n < 3 && Date.now() - liveAt > 6000) { if (!n) loveIn(); setTimeout(floatUp, 700 * n++, e.react, S.cfg.fan); } e.fl = e.react; }
   save();
 }
 
@@ -450,10 +451,10 @@ const ACT = {
   aper: d => { const y = scrollY; aPer = d.k; render(); scrollTo(0, y); },
   astep: d => { const y = scrollY, k = d.k, n = k === 'month' ? C.addMonths(aKey[k], +d.n) : String(+aKey[k] + +d.n), max = k === 'month' ? today().slice(0, 7) : today().slice(0, 4); if (n <= max) aKey[k] = n; render(); scrollTo(0, y); },
   rank: d => { const y = scrollY; rank = d.k; render(); scrollTo(0, y); }, goto: d => { sel = d.d.length === 7 ? Object.keys(D).filter(x => x.startsWith(d.d)).sort().pop() : d.d; per = d.k === 'week' ? 'week' : 'month'; at = d.d.length === 7 ? d.d + '-01' : d.d; nav('historia'); },
-  react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
+  react: d => { const e = S.events.find(x => x.id === d.id); floatUp(d.k); snd('react'); Cloud.react(d.k); if (e.react === d.k) return; e.react = d.k; e.reactDirty = Cloud.enabled; const y = scrollY; save(); render(); scrollTo(0, y); Cloud.sync(); },
   goal: d => { S.cfg.goal = Math.min(2000, Math.max(5, S.cfg.goal + +d.n)); S.meta.profDirty = true; $('#goal').textContent = S.cfg.goal; save(); render(); }, import: importer,
   doimport: () => { const p = fresh(), n0 = C.medals(D); p.add.forEach(r => S.sets.push({ id: uid(), ...r, at: 0, upd: Date.now(), dirty: true })); save(); render(); sheet.close(); { const n = C.medals(D) - n0; toast(`Dodane: ${p.add.length} ${C.plural(p.add.length, 'wpis', 'wpisy', 'wpisów')}${n ? `. Zaliczone osiągnięcia: ${n}` : ''}`); }; Cloud.sync(); },
-  iset: d => introNext(d.f), idemo: d => { floatUp(d.k); snd('pop'); $('#idemo').textContent = `Tak samo wypłynie u niego na telefonie.`; }, iend: () => { if (introTry) { introTry = false; intro = { end: 1 }; paintIntro(); } else { intro = { end: 1 }; try { localStorage.setItem(IK, '{"end":1}'); } catch (_) {} paintIntro(); } },
+  iset: d => introNext(d.f), idemo: d => { floatUp(d.k); snd('react'); $('#idemo').textContent = `Tak samo wypłynie u niego na telefonie.`; }, iend: () => { if (introTry) { introTry = false; intro = { end: 1 }; paintIntro(); } else { intro = { end: 1 }; try { localStorage.setItem(IK, '{"end":1}'); } catch (_) {} paintIntro(); } },
   iinst: async () => { if (introTry) return introNext(); if (!installEv) return paintIntro(); const e = installEv; await e.prompt(); const { outcome } = await e.userChoice; installEv = null; if (outcome === 'accepted') introSet({ inst: 1 }); else paintIntro(); },
   ipush: async () => { if (introTry) return introNext(); S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } introKey = ''; paintIntro(); },
   irew: async () => { if (introTry) return introNext(); const t = $('#irew').value.trim(); if (!t) { $('#ierr').textContent = 'Wpisz, co ma być w prezencie.'; return $('#irew').focus(); } const m = await Cloud.setReward(t).catch(() => 'net'); if (m) $('#ierr').textContent = 'Nie udało się zapisać. Spróbuj z internetem.'; else introSet({ nogift: 1 }); },
@@ -523,7 +524,7 @@ paintIntro();
 Cloud.init({
   state: () => S, save, toast, status: s => { netTxt = s === 'error' ? 'Nie wysłano, spróbuję ponownie' : ''; $('#net').textContent = netTxt; },
   fresh: id => { try { localStorage.setItem(KEY + '-' + S.meta.uid, JSON.stringify(S)); const o = JSON.parse(localStorage.getItem(KEY + '-' + id)); S = o || { ...blank(), join: S.join }; } catch (_) { S = blank(); } return S; },
-  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && sheet.dataset.k === 'notes') paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
+  react: k => { if (!fan() && RE[k]) { liveAt = Date.now(); floatUp(k, S.cfg.fan); loveIn(); } }, changed: () => { heal(); catchUp(); badge(); if (sheet.open && sheet.dataset.k === 'notes') paintNotes(); welcome(); if (wantReact && reactTo(...wantReact)) wantReact = null; if (!sheet.open && !L.open) render(); },
 }).then(() => paintIntro());
 if (Cloud.enabled) { addEventListener('online', Cloud.sync); setInterval(() => { if (!document.hidden) Cloud.sync(); }, 30000); }
 let dayNow = today(), nudgeNow = ''; setInterval(() => {
@@ -533,7 +534,7 @@ if ('serviceWorker' in navigator && !DEMO && location.protocol.startsWith('http'
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data?.type === 'push') { // reakcje wypływają ikonkami, osiągnięcie ma medal i fanfarę: tylko dla nich dymek jest zbędny
       const own = /^pompki-(r-|ach)/.test(e.data.tag), ring = S.cfg.sound && sOn('win') && sfxReady() && !document.hidden;
-      if (!own) { snd('ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
+      if (!own) { snd(fan() || /^(🎁|💗)/u.test(e.data.title) ? 'love' : 'ding'); toast(`<b>${esc(e.data.title)}</b><p>${esc(e.data.body)}</p>`, '', null, 'push', 8000); }
       e.ports[0]?.postMessage(own ? !document.hidden : !!ring);
     }
     if (e.data?.type === 'sync') Cloud.sync(); if (e.data?.type !== 'open') return; nav(e.data.hash || 'notif'); if (e.data.react && !reactTo(e.data.id, e.data.react)) wantReact = [e.data.id, e.data.react]; Cloud.sync(); });
