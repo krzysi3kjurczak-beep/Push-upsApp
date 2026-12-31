@@ -18,7 +18,7 @@ Licznik pompek na telefon (PWA, czysty HTML/CSS/JS, bez budowania). Bliźniak ap
 
 ## Zasady
 - Wyzwanie: długość, dni tygodnia (`ch_dow`, bit 0 = poniedziałek) i start zapisuje tylko baza (`pompki_plan_challenge`, `pompki_ch_restart`), nigdy zapis profilu. Ćwiczący dostaje wiadomość o każdej zmianie, bez treści nagrody. Zmiana, która wstecz przerwałaby trwające wyzwanie, jest odrzucana.
-- Cele: cel dnia × dni robocze. Cel miesiąca nie rośnie w trakcie, cel roku nie rośnie w grudniu, a po zrobieniu podnosi go tylko ćwiczący (`up_y`, `up_g`). Pod koniec miesiąca (2 dni) i roku (5 dni) osiągnięcia pokazują następny poziom tylko wtedy, gdy jest realny.
+- Cele: cel dnia × dni robocze. Cel miesiąca nie rośnie w trakcie, cel roku startuje od 5000 i co miesiąc może urosnąć o 2500, jeśli tempo na to starcza (nigdy w grudniu), a po zrobieniu podnosi go tylko ćwiczący (`up_y`, `up_g`). Pod koniec miesiąca (2 dni) i roku (5 dni) osiągnięcia pokazują następny poziom tylko wtedy, gdy jest realny.
 - Zakładki przełącza `nav()` przez `history.replaceState`: nie dokładać wpisów historii (`location.hash =`), bo Chrome pokazuje wtedy biały pas przy prawej krawędzi.
 - Usuwanie i zmiany na dwa dotknięcia: `twice()`. Dymki mieszkają w otwartym oknie (`dock`), inaczej nie dałoby się ich dotknąć.
 - „Napisz” w powiadomieniu systemowym: tekst idzie w części adresu po `#`, więc nie trafia na serwer strony.

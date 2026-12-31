@@ -469,15 +469,24 @@ CREATE FUNCTION public.pompki_unread(p_ids uuid[]) RETURNS void
 $$;
 
 CREATE FUNCTION public.pompki_year_goal(p_owner uuid, p_day date) RETURNS integer
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  with p as (select goal, case when up_y = extract(year from p_day) then up_g else 0 end up from pompki_profile where user_id = p_owner),
-  y as (select date_trunc('year', p_day)::date a, date_trunc('month', p_day)::date m),
-  k as (select m from y union select (m - interval '1 month')::date from y where extract(month from m) = 12),
-  g as (select greatest(100, (coalesce((select sum(reps) from pompki_sets where owner_id = p_owner and not deleted and day >= y.a and day < k.m), 0) + p.goal * pompki_plan(p_owner, k.m, (y.a + interval '1 year - 1 day')::date)) / 100 * 100) v from k, y, p)
-  select greatest(p.up, case when p_day < '2027-01-01' then 2500 else (select min(v) from g) end)::int from p;
-$$;
+declare a date := date_trunc('year', p_day)::date; z date := (a + interval '1 year - 1 day')::date; f date; p record; g int; v_done int; v_cap int; v_next int;
+begin
+  select goal, case when up_y = extract(year from p_day) then up_g else 0 end up into p from pompki_profile where user_id = p_owner;
+  if not found then return null; end if;
+  if a < '2027-01-01' then return greatest(2500, p.up); end if;
+  select greatest(5000, coalesce(sum(reps), 0)::int / 2500 * 2500) into g from pompki_sets where owner_id = p_owner and not deleted and day >= (a - interval '1 year')::date and day < a;
+  for m in 1..extract(month from p_day)::int loop
+    f := (a + make_interval(months => m - 1))::date;
+    select coalesce(sum(reps), 0)::int into v_done from pompki_sets where owner_id = p_owner and not deleted and day >= a and day < f;
+    v_cap := greatest(100, (v_done + p.goal * pompki_plan(p_owner, f, z)) / 100 * 100); v_next := (g / 2500 + 1) * 2500;
+    if m between 2 and 11 and v_next <= v_cap and v_done::bigint * (z - a + 1) >= v_next::bigint * (f - a) then g := v_next; end if;
+    g := least(g, v_cap);
+  end loop;
+  return greatest(g, p.up);
+end $$;
 
 CREATE TABLE public.pompki_events (
     id uuid NOT NULL,

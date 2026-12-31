@@ -32,7 +32,7 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   const m = (n, sk) => C.message({ days: mk(n, sk), day: C.addDays('2027-01-01', n - 1), before: 0, after: 10, goal: 60, name: 'K', ch: '2027-01-01', rnd: r }); A.equal(m(10).kind, 'chal'); A.ok(m(9).kind !== 'chal'); A.ok(/ukończone/.test(m(30).title)); console.log(m(20).title, '|', m(20).body);
 }
 { // cele z dni roboczych
-  A.equal(C.weekGoal({}, '2026-12-30', 60), 300); A.equal(C.monthGoal({}, '2027-01-02', 60), 1260); A.equal(C.yearGoal({}, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal({}, 2027, '2027-01-20'), 15600);
+  A.equal(C.weekGoal({}, '2026-12-30', 60), 300); A.equal(C.monthGoal({}, '2027-01-02', 60), 1260); A.equal(C.yearGoal({}, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal({}, 2027, '2027-01-20'), 5000);
   const we = { '2026-12-05': 5, '2026-12-06': 5, '2026-12-12': 5, '2026-12-13': 5, '2026-12-19': 5, '2026-12-20': 5, '2026-12-26': 5, '2026-12-27': 5 }; A.equal(C.weekGoal(we, '2026-12-30', 60), 420); // wszystkie weekendy = 7 dni
   A.equal(C.monthGoal({ '2027-01-04': 100 }, '2027-01-30', 60), 100 + 300); A.equal(C.monthGoal({ '2027-01-04': 3000 }, '2027-01-30', 60), 1260); // maleje do osiągalnego, nie rośnie
   for (const t of ['2027-02-01', '2027-06-15', '2027-12-31']) A.ok(C.yearGoal({ '2027-01-05': 500 }, 2027, t) <= 500 + 60 * C.planDays({}, t.slice(0, 8) + '01', '2027-12-31'));

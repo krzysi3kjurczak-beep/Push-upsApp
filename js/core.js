@@ -43,12 +43,18 @@
     const m = today.slice(0, 7), a = m + '-01', b = `${m}-${pad(monthDays(m))}`, w = weekStart(today), plan = daily * planDays(days, a, b);
     return w > a ? Math.min(plan, sumRange(days, a, addDays(w, -1)) + daily * planDays(days, w, b)) : plan;
   }
-  /** Cel roku: pełne miesiące, jak wyszły, plus cel dnia razy dni do końca roku, w dół do 100. Liczony pierwszego dnia miesiąca, w grudniu już nie rośnie.
-      up = {y, g}: cel podniesiony przez właściciela po zrobieniu. Kopia w bazie: pompki_year_goal. */
+  /** Cel roku: start od 5000 (albo od zeszłego roku w dół do 2500). Pierwszego dnia miesiąca rośnie o próg 2500, jeśli dotychczasowe tempo na niego starcza,
+      a spada, gdy nie da się już zdążyć celem dnia. W grudniu nie rośnie. up = {y, g}: cel podniesiony przez właściciela po zrobieniu. Kopia w bazie: pompki_year_goal. */
   function yearGoal(days, y, today, up, daily = 60) {
     const mine = up && +up.y === +y ? up.g : 0; if (y < 2027) return Math.max(2500, mine);
-    const from = m => { const a = `${y}-${pad(m)}-01`; return Math.max(100, Math.floor((sumRange(days, y + '-01-01', addDays(a, -1)) + daily * planDays(days, a, y + '-12-31')) / 100) * 100); }, m = +today.slice(0, 4) > +y ? 12 : +today.slice(5, 7);
-    return Math.max(mine, m === 12 ? Math.min(from(11), from(12)) : from(m));
+    const a = y + '-01-01', z = y + '-12-31', gap = (p, q) => Math.round((toU(q) - toU(p)) / 864e5), last = +today.slice(0, 4) > +y ? 12 : +today.slice(5, 7);
+    let g = Math.max(5000, Math.floor(sumRange(days, y - 1 + '-01-01', y - 1 + '-12-31') / 2500) * 2500);
+    for (let m = 1; m <= last; m++) {
+      const f = `${y}-${pad(m)}-01`, done = sumRange(days, a, addDays(f, -1)), most = Math.max(100, Math.floor((done + daily * planDays(days, f, z)) / 100) * 100), next = (Math.floor(g / 2500) + 1) * 2500;
+      if (m > 1 && m < 12 && next <= most && done * (gap(a, z) + 1) >= next * gap(a, f)) g = next;
+      g = Math.min(g, most);
+    }
+    return Math.max(mine, g);
   }
   /** O ile można podnieść zrobiony cel roku, żeby dało się zdążyć: tempo z 30 dni (co najmniej 15, najwyżej cel dnia) razy dni do końca. */
   function raiseTo(days, y, today, goal, daily) {

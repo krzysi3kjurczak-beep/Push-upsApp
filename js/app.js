@@ -196,7 +196,8 @@ const row = (cls, icon, title, text, act, btn) => `<button class="gl ${cls}" dat
 function goals() {
   const t = today(), y = t.slice(0, 4), out = [], c = chal(t), g = S.gift, has = fan() ? !!g : g?.has, who = esc(S.cfg.fan);
   const sum = C.sumRange(D, y + '-01-01', y + '-12-31'), goal = C.yearGoal(D, +y, t, S.cfg.up, S.cfg.goal), next = Math.min(...[goal, 2500, 5000, 10000, 20000].filter(n => n > sum && n <= goal)), left = next - sum;
-  if (y >= '2027' && t.slice(5, 7) > '01' && t.slice(8) <= '03' && sum < goal) out.push(row('fin', '<span class="big2 n">' + y + '</span>', `Cel roku: ${C.num(goal)}`, `Policzony na nowo pod to, co już zrobione. Zostało ${C.num(goal - sum)}.`, 'yearview'));
+  const was = y >= '2027' && t.slice(5, 7) > '01' && t.slice(8) <= '07' ? C.yearGoal(D, +y, C.addDays(t.slice(0, 7) + '-01', -1), S.cfg.up, S.cfg.goal) : goal;
+  if (was !== goal && sum < goal) out.push(row('fin', '<span class="big2 n">' + (goal > was ? '↑' : '↓') + '</span>', `Nowy cel roku: ${C.num(goal)}`, `${goal > was ? 'Wyżej, bo tempo jest świetne.' : 'Niżej, żeby dało się zdążyć.'} Zostało ${C.num(goal - sum)}.`, 'yearview'));
   if (t.slice(5) >= '12-27' && sum && left <= 300) { const d = 32 - +t.slice(8); out.push(row('fin', '<span class="big2 n">' + left + '</span>', `Finał ${y}`, `Tyle brakuje do ${C.num(next)}. ${d > 1 ? `Zostały ${d} dni, po ${Math.ceil(left / d)} dziennie.` : 'Dziś ostatni dzień!'}`, 'yearach')); }
   if (t.slice(5) >= '12-27' && sum >= goal && !fan() && S.meta.upNo !== y) out.push(row('fin', '<span class="big2 n">✓</span>', `Cel roku zrobiony: ${C.num(goal)}`, 'Dasz radę więcej? Nie musisz.', 'yup'));
   if (t.slice(5) <= '01-10' && Object.keys(D).some(d => d.startsWith(y - 1))) out.push(row('fin', '<span class="big2 n">' + (y - 1) + '</span>', fan() ? `Rok ${y - 1}: ${esc(S.cfg.name)}` : `Twój rok ${y - 1}`, 'Zobacz podsumowanie.', 'year'));
@@ -213,7 +214,7 @@ function goalOf(per) {
   const t = today(), y = t.slice(0, 4), w = C.weekStart(t), [a, b, g] = per === 'week' ? [w, C.addDays(w, 6), C.weekGoal(D, t, S.cfg.goal)] : per === 'month' ? [t.slice(0, 7) + '-01', t.slice(0, 7) + '-31', C.monthGoal(D, t, S.cfg.goal)] : [y + '-01-01', y + '-12-31', C.yearGoal(D, +y, t, S.cfg.up, S.cfg.goal)];
   return { g, sum: C.sumRange(D, a, b) };
 }
-const GN = { week: ['Tydzień', 'Cel tygodnia', 'Cel dnia razy 5 dni roboczych. Weekend to zapas, a gdy ćwiczysz też w weekendy, kolejne cele rosną.'], month: ['Miesiąc', 'Cel miesiąca', 'Cel dnia razy dni robocze. W trakcie miesiąca nie rośnie, a co poniedziałek może zmaleć, żeby dało się go zrobić.'], year: ['Rok', 'Cel roku', 'To, co już zrobione, plus cel dnia razy dni robocze do końca roku. Liczy się od nowa pierwszego dnia miesiąca, a w grudniu już nie rośnie.'] };
+const GN = { week: ['Tydzień', 'Cel tygodnia', 'Cel dnia razy 5 dni roboczych. Weekend to zapas, a gdy ćwiczysz też w weekendy, kolejne cele rosną.'], month: ['Miesiąc', 'Cel miesiąca', 'Cel dnia razy dni robocze. W trakcie miesiąca nie rośnie, a co poniedziałek może zmaleć, żeby dało się go zrobić.'], year: ['Rok', 'Cel roku', 'Gdy tempo na to pozwala, pierwszego dnia miesiąca rośnie o 2500. Gdy nie da się już zdążyć, maleje. W grudniu nie rośnie.'] };
 const gbar = (sum, g) => `<u><i style="width:${Math.min(100, sum / g * 100)}%"></i></u>`;
 /** Trzy cele obok siebie: ekran „Dziś” i panel kibica. */
 const goals3 = () => `<section><h2>Cele</h2><div class="g3">${['week', 'month', 'year'].map(p => { const { g, sum } = goalOf(p); return `<button data-a="gview" data-k="${p}"><b>${GN[p][0]}</b><span>${sum >= g ? `${C.num(sum)}, cel zrobiony` : `${C.num(sum)} z ${C.num(g)}`}</span>${gbar(sum, g)}</button>`; }).join('')}</div></section>`;
@@ -384,6 +385,9 @@ function welcome() {
 /* „Co nowego”: po aktualizacji pokazuje się samo, raz na wydanie, a w ustawieniach jest zawsze.
    Przy każdej nowości dopisz wpis NA GÓRZE: v = numer wydania, ok = warunek, fan = co widzi kibic, own = co widzi ćwiczący. Brak listy dla roli = nic się jej nie pokazuje. */
 const NEWS = [
+  { v: 41, day: '2026-12-31',
+    fan: me => [['🎯', 'Cel na 2027: 5000', `Rośnie razem z pompkami. Gdy ${me} ma dobre tempo, na początku miesiąca cel idzie w górę o 2500.`]],
+    own: () => [['🎯', 'Cel na 2027: 5000', 'Rośnie razem z Twoimi pompkami. Gdy masz dobre tempo, na początku miesiąca cel idzie w górę o 2500. Gdy nie da się już zdążyć, maleje.']] },
   { v: 39, day: '2026-12-31',
     fan: me => [['📅', 'Wybierasz dni ćwiczeń', `W ustawieniach wyzwania zaznaczasz dni tygodnia, na przykład od poniedziałku do piątku. W pozostałe ${me} ma wolne i nic nie przepada.`], ['🔔', 'On wie o zmianach', 'Gdy zmienisz dni, datę albo nagrodę, dostanie wiadomość. Nie zobaczy, co jest w prezencie.']],
     own: (me, who) => [['📅', 'Dni wolne w wyzwaniu', `${who} może wybrać dni tygodnia, w które ćwiczysz. W pozostałe masz wolne i nic nie przepada.`], ['🔔', 'Wiesz o zmianach', `Gdy ${who} zmieni dni, datę albo nagrodę, dostaniesz wiadomość.`]] },
