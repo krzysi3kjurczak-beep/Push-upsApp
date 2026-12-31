@@ -22,19 +22,20 @@ const fan = () => S.role === 'fan';
 const chal = (t = today()) => S.cfg.ch ? C.challenge(D, S.cfg.ch, t, S.cfg.cd, S.cfg.dw) : null;
 
 /* --- zapis --- */
+const UNDO = 4000; // tyle widać „Cofnij” i tyle czeka wiadomość do kibica
 function add(reps, day = today(), quiet) {
   reps = Math.min(5000, Math.round(reps)); if (!(reps > 0) || fan()) return;
   const s = { id: uid(), day, reps, at: day === today() ? Date.now() : 0, upd: Date.now(), dirty: true };
   if (day === today()) {
     if (S.pend && S.pend.day !== day) flush();
     S.pend = S.pend || { day, before: D[day] || 0 };
-    clearTimeout(flushT); flushT = setTimeout(flush, 8000); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
+    clearTimeout(flushT); flushT = setTimeout(flush, UNDO); // chwila na „Cofnij” i na kilka szybkich dotknięć: jedna wiadomość zamiast trzech
   }
   const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.lazy(2000); buzz(35);
   const got = C.earned(D, day, was);
   if (got.length) { medal(got); if (!quiet) snd('record'); quiet = true; }
   if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
-  toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set');
+  toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set', UNDO);
 }
 /** Zrobione pompki zdejmują nieaktualne przypomnienie z paska telefonu. */
 const clearNudge = () => navigator.serviceWorker?.getRegistration?.().then(r => r?.getNotifications({ tag: 'pompki-remind' })).then(l => l?.forEach(n => n.close())).catch(() => {});
@@ -169,7 +170,7 @@ function hint() {
 }
 const RE = { heart: '❤️', strong: '💪', yum: '😋', clap: '👏' };
 const reBar = e => `<div class="re">${Object.entries(RE).map(([k, x]) => `<button data-a="react" data-id="${e.id}" data-k="${k}" aria-pressed="${e.react === k}" aria-label="Reakcja ${x}">${x}</button>`).join('')}</div>`;
-/** Duże przyciski kibica. Seria dociera od razu, a wiadomość o niej po 8 s (czas na „Cofnij”): w tej przerwie przyciski znikają, żeby reakcja nie poszła na poprzednią serię. */
+/** Duże przyciski kibica. Seria dociera od razu, a wiadomość o niej po 4 s (czas na „Cofnij”): w tej przerwie przyciski znikają, żeby reakcja nie poszła na poprzednią serię. */
 let reT = 0;
 function topReact() {
   const e = S.events[0], t = today(); if (e?.day !== t) return ''; const last = Math.max(0, ...S.sets.filter(s => !s.del && s.day === t).map(s => s.at || 0)), wait = 30000 - Math.abs(Date.now() - last);
