@@ -35,6 +35,9 @@ for (let i = 0; i < 12; i++) for (const [slot, done, streak] of [['start', 0, 0]
   A.equal(C.weekGoal({}, '2026-12-30', 60), 300); A.equal(C.monthGoal({}, '2027-01-02', 60), 1260); A.equal(C.yearGoal({}, 2026, '2026-12-30'), 2500); A.equal(C.yearGoal({}, 2027, '2027-01-20'), 5000);
   const we = { '2026-12-05': 5, '2026-12-06': 5, '2026-12-12': 5, '2026-12-13': 5, '2026-12-19': 5, '2026-12-20': 5, '2026-12-26': 5, '2026-12-27': 5 }; A.equal(C.weekGoal(we, '2026-12-30', 60), 420); // wszystkie weekendy = 7 dni
   A.equal(C.monthGoal({ '2027-01-04': 100 }, '2027-01-30', 60), 100 + 300); A.equal(C.monthGoal({ '2027-01-04': 3000 }, '2027-01-30', 60), 1260); // maleje do osiągalnego, nie rośnie
+  const R = (stat, v, next, left, d, t) => C.canReach({ stat, v, next, per: 'month' }, left, 65, d, t), z = { '2026-12-30': 68, '2026-12-31': 15 };
+  A.equal(R('streak', 2, 3, 1, z, '2026-12-31'), false); A.equal(R('streak', 1, 2, 1, { '2026-12-30': 68 }, '2026-12-31'), true); A.equal(R('streak', 5, 6, 1, { '2026-12-30': 68 }, '2026-12-31'), false); // dzisiejszy dzień liczy się raz, a serię trzeba mieć żywą
+  A.equal(R('days', 2, 3, 1, z, '2026-12-31'), false); A.equal(R('hit', 1, 2, 1, z, '2026-12-31'), true); A.equal(R('sum', 83, 130, 1, z, '2026-12-31'), true); A.equal(R('sum', 83, 200, 1, z, '2026-12-31'), false); A.equal(R('sum', 2447, 2500, 1, z, '2026-12-31'), true);
   for (const t of ['2027-02-01', '2027-06-15', '2027-12-31']) A.ok(C.yearGoal({ '2027-01-05': 500 }, 2027, t) <= 500 + 60 * C.planDays({}, t.slice(0, 8) + '01', '2027-12-31'));
   const d = { '2027-11-30': 9000 }; A.equal(C.yearGoal(d, 2027, '2027-12-05'), C.yearGoal(d, 2027, '2027-11-30')); A.equal(C.yearGoal(d, 2027, '2027-12-30', { y: 2027, g: 99000 }), 99000); // w grudniu nie rośnie, chyba że sam podniesie
   A.equal(C.raiseTo({ '2026-02-01': 2399, '2026-12-30': 101 }, 2026, '2026-12-30', 2500, 60), 2550);

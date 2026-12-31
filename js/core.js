@@ -1,6 +1,7 @@
 /* Pompki: czysta logika bez ekranu i bez sieci (daty, sumy, serie, rekordy, treści powiadomień, import). Testy: test/core.test.js */
 (function (root) {
   const MIES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  const MIES_W = ['w styczniu', 'w lutym', 'w marcu', 'w kwietniu', 'w maju', 'w czerwcu', 'w lipcu', 'w sierpniu', 'we wrześniu', 'w październiku', 'w listopadzie', 'w grudniu'];
   const MIES_D = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
   const MIES_S = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
   const DNI = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
@@ -61,8 +62,15 @@
     const sum = sumRange(days, y + '-01-01', y + '-12-31'), left = Math.round((toU(y + '-12-31') - toU(today)) / 864e5) + 1, avg = sumRange(days, addDays(today, -29), today) / 30;
     return Math.floor((Math.max(sum, goal) + Math.max(50, Math.min(daily, Math.max(15, avg)) * left)) / 50) * 50;
   }
-  /** Czy następny poziom osiągnięcia jest jeszcze realny w left dni (z dzisiejszym). */
-  const canReach = (b, left, daily) => { const n = b.next - b.v; return b.stat === 'day' ? b.next <= daily * 1.5 : ['sum', 'week'].includes(b.stat) ? n <= daily * left : n <= left; };
+  /** Czy następny poziom osiągnięcia jest jeszcze realny w left dni (z dzisiejszym). Dzień, który już się policzył, drugi raz nie liczy się do dni ani do serii. Sumy: do półtora celu dziennie, bo na finiszu da się więcej. */
+  function canReach(b, left, daily, days, today) {
+    const now = days[today] || 0, n = b.next - b.v, free = min => left - (now >= min ? 1 : 0), more = d => daily * d * 1.5, from = b.per === 'month' ? today.slice(0, 7) : b.per === 'year' ? today.slice(0, 4) : '';
+    if (b.stat === 'day') return b.next <= daily * 1.5;
+    if (b.stat === 'sum') return n <= more(left);
+    if (b.stat === 'week') { const w = weekStart(today); return b.next <= Math.max(more(left - 7 + weekday(today)), Object.keys(days).filter(d => d >= w && d <= today && d.startsWith(from)).reduce((t, d) => t + days[d], 0) + more(Math.min(left, 7 - weekday(today)))); }
+    if (b.stat === 'streak') { let run = 0, d = now ? today : addDays(today, -1); while (days[d] && d.startsWith(from)) { run++; d = addDays(d, -1); } return b.next <= run + free(1); }
+    return n <= free({ days: 1, hit: 60, hun: 100 }[b.stat]);
+  }
   /** 100 ostatnich wiadomości, a te z reakcją dłużej, bo ich ikonki widać przy seriach w historii. */
   const keepEvents = l => { let n = 0; return l.filter((e, i) => i < 100 || e.dirty || e.reactDirty || (e.react && ++n <= 500)); };
   const sumRange = (days, a, b) => Object.keys(days).reduce((t, d) => d >= a && d <= b ? t + days[d] : t, 0);
@@ -252,5 +260,5 @@
     return { rows, bad };
   }
 
-  root.Core = { FLIRT, MIES, MIES_S, DNI, DNI_S, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, dni, byDay, sumRange, keepEvents, planDays, weekGoal, monthGoal, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, dowTxt, remind, parseImport };
+  root.Core = { FLIRT, MIES, MIES_S, MIES_W, DNI, DNI_S, pad, ymd, addDays, weekday, weekStart, monthDays, addMonths, fmtDay, fmtMonth, fmtWeek, num, plural, pompki, dni, byDay, sumRange, keepEvents, planDays, weekGoal, monthGoal, yearGoal, raiseTo, canReach, streak, longestStreak, ranking, LV, badges, tally, medals, earned, cap, message, challenge, dowTxt, remind, parseImport };
 })(typeof window === 'undefined' ? globalThis : window);
