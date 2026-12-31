@@ -605,18 +605,18 @@ sheet.addEventListener('change', async e => {
 });
 
 /* --- licznik na żywo: telefon na podłodze, nos albo palec dotyka ekranu --- */
-const L = $('#live'); let ln = 0, last = 0, lock = null;
+const L = $('#live'); let ln = 0, last = 0, lock = null, lday = today(); // lday: dzień rozpoczęcia, żeby seria zapisana po północy nie przeszła na jutro
 function live() {
   if (PC()) return toast('Na komputerze nie policzysz pompek nosem. Wpisz liczbę albo weź telefon.', '', null, 'pc', 4500);
-  ln = 0; last = 0; drawLive(); if (!L.open) L.showModal(); dock(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
+  ln = 0; last = 0; lday = today(); drawLive(); if (!L.open) L.showModal(); dock(); navigator.wakeLock?.request('screen').then(w => { if (L.open) lock = w; else w.release(); }).catch(() => {}); }
 function drawLive() {
-  const n = (D[today()] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
+  const n = (D[lday] || 0) + ln, g = S.cfg.goal; L.className = n >= g ? 'over' : '';
   undock(); L.innerHTML = `<header><button class="btn" data-a="livex">Anuluj</button><button class="btn go" data-a="lives">${ln ? 'Zapisz ' + ln : 'Zapisz'}</button></header><button id="pad"><span class="n">${ln}</span><small>${ln ? n >= g ? `Dzisiaj już ${n}. Cel jest!` : `Dzisiaj ${n}, do celu ${g - n}` : 'Połóż telefon na podłodze pod twarzą. Dotknij ekranu nosem przy każdej pompce.'}</small></button>`;
 }
-L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[today()] || 0) + ln; buzz(35); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); dock(); });
+L.addEventListener('pointerdown', e => { if (!e.target.closest('#pad')) return; e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t; ln++; const n = (D[lday] || 0) + ln; buzz(35); snd('rep'); if (!party(n - 1, n) && ln % 10 === 0) snd('ten'); drawLive(); dock(); });
 L.addEventListener('keydown', e => { if (e.target.id === 'pad' && [' ', 'Enter'].includes(e.key) && !e.repeat) { e.preventDefault(); ln++; snd('rep'); drawLive(); $('#pad').focus(); } });
 // systemowe „wstecz” w trakcie liczenia zapisuje, a nie gubi
-L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n, today(), true), 0); });
+L.addEventListener('cancel', () => { const n = ln; ln = 0; if (n) setTimeout(() => add(n, lday, true), 0); });
 L.addEventListener('close', () => { disarm(); dock(); lock?.release().catch(() => {}); lock = null; });
 
 /* --- wszystkie przyciski --- */
@@ -688,7 +688,7 @@ const ACT = {
   },
   pushon: async () => { S.meta.noPush = false; save(); try { pushState = await Cloud.pushOn(); } catch (_) { pushState = 'error'; } render(); toast(PUSH[pushState] || PUSH.error); },
   export: () => copy('data\tilość pompek\n' + Object.keys(D).sort().map(d => d + '\t' + D[d]).join('\n'), 'Skopiowane. Wklej w arkuszu Google.'),
-  livex: (d, b) => { const go = () => { ln = 0; L.close(); }; if (!ln) return go(); twice('livex', b, `Odrzucić policzone (${ln})? Dotknij „Anuluj” jeszcze raz.`, go); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, today(), true); },
+  livex: (d, b) => { const go = () => { ln = 0; L.close(); }; if (!ln) return go(); twice('livex', b, `Odrzucić policzone (${ln})? Dotknij „Anuluj” jeszcze raz.`, go); }, lives: () => { const n = ln; ln = 0; L.close(); add(n, lday, true); },
   google: () => { if (!Cloud.ready()) return toast('Brak połączenia. Spróbuj z internetem.'); Cloud.google(); }, email: async () => { const m = await Cloud.email($('#mail').value.trim(), $('#pass').value).catch(() => 'net'); if (m) $('#err').textContent = m === 'net' ? 'Brak połączenia. Spróbuj z internetem.' : 'Nie pasuje e-mail albo hasło.'; else if (sheet.open) sheet.close(); }, logout: async () => { await Cloud.out(); pushState = ''; sheet.close(); render(); toast('Wylogowano, także z badmintona w tej przeglądarce.'); },
   invite: async () => { if (!S.meta.code) return Cloud.sync(); const u = Cloud.link(S.meta.code) + '&od=' + encodeURIComponent(S.cfg.name); if (navigator.share) try { return await navigator.share({ title: 'Pompki', text: 'Kibicuj mi przy pompkach:', url: u }); } catch (e) { if (e.name === 'AbortError') return; } copy(u, 'Link skopiowany'); },
   install: async () => { sheet.close(); if (!installEv) return; const e = installEv; installEv = null; await e.prompt(); render(); },
