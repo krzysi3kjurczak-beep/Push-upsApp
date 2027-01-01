@@ -34,7 +34,7 @@ function add(reps, day = today(), quiet) {
   const was = D[day] || 0; S.sets.push(s); save(); render(); Cloud.lazy(2000); buzz(35);
   const got = C.earned(D, day, was);
   if (got.length) { medal(got); if (!quiet) snd('record'); quiet = true; }
-  if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(2); if (!quiet) party(was, D[day]); }
+  if (day === today()) { if (D[day] >= S.cfg.goal || !was) clearNudge(); anim(4); if (!quiet) party(was, D[day]); }
   toast(`Zapisane: ${C.pompki(reps)}${was < S.cfg.goal && D[day] >= S.cfg.goal && day === today() ? '. Cel na dziś zrobiony!' : ''}`, 'Cofnij', () => change(s.id, 0), 'set', UNDO);
 }
 /** Zrobione pompki zdejmują nieaktualne przypomnienie z paska telefonu. */
@@ -137,9 +137,9 @@ function logoReps(n = 3, ms = 560) {
   requestAnimationFrame(step);
 }
 function anim(n) {
-  const g = $('#fig'); if (!g || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  if (!$('#fig') || matchMedia('(prefers-reduced-motion:reduce)').matches) return; // postać szukana w każdej klatce: odświeżenie ekranu w trakcie nie urywa ruchu
   cancelAnimationFrame(raf); const t0 = performance.now(), T = 620;
-  const f = t => { const x = Math.max(0, t - t0) / T; if (!g.isConnected) return; g.innerHTML = figure(x >= n ? 0 : (1 - Math.cos(x * 2 * Math.PI)) / 2); if (x < n) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f);
+  const f = t => { const x = Math.max(0, t - t0) / T; const g = $('#fig'); if (g) g.innerHTML = figure(x >= n ? 0 : (1 - Math.cos(x * 2 * Math.PI)) / 2); if (x < n) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f);
 }
 
 /* --- ekrany --- */
